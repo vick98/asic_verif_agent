@@ -1,0 +1,69 @@
+# 作者：vick
+# 邮箱：ykun@yk9811.com
+id: wsl_eda_verif
+title: UVM 验证框架远程剖面模板（SSH + VCS + UVM 1.2）
+transport: ssh
+# ↓ 换成你自己的远端 EDA 机：~/.ssh/config 里的 Host 别名（ssh 主机、账号、
+#   镜像根、license 三项按你的环境填写；默认剖面 local_verif 无需这些）。
+ssh_alias: YOUR_EDA_HOST
+# ↓ 远端镜像根：本仓库运行时 rsync 同步到远端这个目录下再执行
+mirror_root: /home/YOUR_USER/proj/asic_verif_agent
+account: YOUR_USER
+tool_root: /opt/Synopsys
+sync_excludes:
+  - .git/
+  - work/
+  - coverage/
+  - cases/
+  - report/
+  - __pycache__/
+tools:
+  sim: {available: true}
+  selftest: {available: true}
+  smoke: {available: true}
+  gls: {available: true}
+  coverage: {available: true}
+  dpi: {available: true}
+  lint: {available: false}
+  synth: {available: false}
+  sta: {available: false}
+expect_versions:
+  sim: "V-2023.12"
+coverage_defaults:
+  line: 80
+  cond: 70
+  fsm: 80
+  tgl: 60
+uvm:
+  version: "1.2"
+  lib_args: ["-ntb_opts", "uvm-1.2"]
+  plusargs:
+    test: "+UVM_TESTNAME={test}"
+    verbosity: "+UVM_VERBOSITY={verbosity}"
+    timeout: "+UVM_TIMEOUT={timeout_ns},1"
+seed:
+  arg: "+SEED={seed}"
+  uvm_arg: "+ntb_random_seed={seed}"
+coverage:
+  compile_args: ["-cm", "line+cond+fsm+tgl", "-cm_libs", "yv"]
+  run_args: ["-cm_name", "{test}_seed{seed}"]
+  merge_cmd: "urg -dir {vdb_list} -dbname {out}"
+  report_cmd: "urg -dir {vdb} -report {out} -format text"
+vcs:
+  bin: vcs
+  common: [-sverilog, -full64, -j, "8", -assert, svaext, -timescale=1ns/1ps]
+  libext: +libext+.v+.sv
+  fsdb_extra: +nolibcell
+  fsdb_debug: -debug_access+all
+  fsdb_pli_tab: $VERDI_HOME/share/PLI/VCS/LINUX64/novas.tab
+  fsdb_pli_a: $VERDI_HOME/share/PLI/VCS/LINUX64/pli.a
+  fsdb_ldflags: '-LDFLAGS "-no-pie -Wl,--no-as-needed -fno-lto"'
+license: "27000@LICENSE_HOST"
+# eda-mcp 观察面：工作根不另写字段，固定取 mirror_root；
+# groups 只允许观察组（env/fsdb/wave/npi），作业面（flow/shell）不开。
+# prefix 是远端 eda-mcp 的安装前缀（不等于 ~/.local，也不得位于 mirror_root
+# 之内——rsync --delete 会删掉）；安装与摘要机制见 toolchain/eda-mcp/UPSTREAM.md。
+eda_mcp:
+  prefix: ~/.local/opt/asic_verif_agent/eda-mcp
+  verdi_home: /opt/Synopsys/verdi/V-2023.12-SP2
+  groups: [env, fsdb, wave, npi]

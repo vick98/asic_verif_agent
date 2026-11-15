@@ -1,0 +1,156 @@
+# 作者：vick
+# 邮箱：ykun@yk9811.com
+# 验证框架的章节模型与列校验（唯一事实源）。
+# 每份产物用 match（文件名后缀/正则）选择章节集合；folder 限定目录。
+# stop_min/stop_max 决定该文档在哪些停点被检查（与停点号对应）。
+documents:
+  - id: input
+    folder: input
+    match: "_input\\.md$"
+    stop_min: 1
+    stop_max: 1
+    chapters: [输入清单, 可信度, 与开发框架映射, 验证关注点, 冲突与未决项]
+  - id: vplan
+    folder: vplan_doc
+    match: "_vplan\\.md$"
+    stop_min: 1
+    stop_max: 1
+    chapters: [验证范围与不验证范围, 功能点清单, 风险与验证引擎, 输入追溯]
+  - id: case_plan
+    folder: vplan_doc
+    match: "_case_plan\\.md$"
+    stop_min: 3
+    stop_max: 3
+    chapters: [用例编号规则, 用例规划, 边界与异常, 追溯矩阵]
+  - id: trace_matrix
+    folder: vplan_doc
+    match: "_trace_matrix\\.md$"
+    stop_min: 3
+    stop_max: 3
+    chapters: [统计口径, 追溯矩阵, 缺口清单, 豁免]
+  - id: rand_input
+    folder: vplan_doc
+    match: "_rand_input\\.md$"
+    stop_min: 5
+    stop_max: 5
+    chapters: [随机化对象, 配置参数, 约束清单, 非法组合, 分布与权重, 种子策略, 确认与裁决]
+  - id: rand_spec
+    folder: vplan_doc
+    match: "_rand_spec\\.md$"
+    stop_min: 6
+    stop_max: 6
+    chapters: [实现结构, 对账表, 随机化调用点, 偏置与权重, 非法组合, 种子与复现, 变更记录]
+  - id: env_arch
+    folder: env_doc
+    match: "_env_arch\\.md$"
+    stop_min: 2
+    stop_max: 2
+    chapters: [DUT 顶层与层次, 环境划分, 接口与连接, 配置与寄存器, 通过准则, 时钟复位与超时, 覆盖率目标, 回归与签核准则]
+  - id: agent_spec
+    folder: env_doc
+    match: "_agent_spec\\.md$"
+    stop_min: 7
+    stop_max: 7
+    chapters: [职责与边界, 接口与时钟域, 事务与序列, 驱动时序, 监视采样点, 配置参数, 错误注入, 覆盖点, 组件连接]
+  - id: refm_spec
+    folder: env_doc
+    match: "_refm_spec\\.md$"
+    stop_min: 7
+    stop_max: 7
+    chapters: [模型范围与算法, 接口契约, 定点与容差, 状态与复位, 与 C 模型或 golden 关系, 自检与校准, 版本与登记]
+  - id: scb_spec
+    folder: env_doc
+    match: "_scb_spec\\.md$"
+    stop_min: 7
+    stop_max: 7
+    chapters: [比对通道, 期望获取路径, 比对时机与容差, 统计与汇总, 复位与排空, 不一致记录与复现, 豁免]
+  - id: assert_spec
+    folder: env_doc
+    match: "_assert_spec\\.md$"
+    stop_min: 7
+    stop_max: 7
+    chapters: [断言清单, bind 落点, cover 配套, 与功能点映射, 失败处置]
+  - id: refm_contract
+    folder: env_doc
+    match: "_refm_contract\\.md$"
+    stop_min: 7
+    stop_max: 7
+    chapters: [选择模式, API 与 DPI 签名, 数据格式, 构建与加载, 版本与摘要, 校准, 缺失或部分时的兜底]
+  - id: ral_spec
+    folder: env_doc
+    match: "_ral_spec\\.md$"
+    stop_min: 8
+    stop_max: 8
+    chapters: [地址映射与寄存器清单, 位域与属性, 复位值与后门路径, 前门与后门策略, predictor 与 adapter, 寄存器覆盖, 生成物与来源]
+  - id: cov_plan
+    folder: cov_doc
+    match: "_cov_plan\\.md$"
+    stop_min: 9
+    stop_max: 9
+    chapters: [覆盖目标, 功能点与 bin 映射, covergroup 清单, 代码覆盖与合并, 收集命令, 豁免, 与回归联动]
+  - id: tb_debug_map
+    folder: debug_doc
+    match: "_tb_debug_map\\.md$"
+    stop_min: 11
+    stop_max: 11
+    chapters: [平台总览, 组件说明书, 检查器与比对节点, 用例与激励, 参考模型与 C 模型, 寄存器与配置, 覆盖率与断言, 调试入口与分诊树, 已知限制与坑, 变更记录]
+  - id: selftest
+    folder: evidence
+    match: "_tb_selftest\\.md$"
+    stop_min: 11
+    stop_max: 11
+    chapters: [自测范围, 方法矩阵, 注错结果, 确定性, 交叉核对, 结论]
+  - id: smoke
+    folder: evidence
+    match: "_smoke_report\\.md$"
+    stop_min: 12
+    stop_max: 12
+    chapters: [冒烟子集, 结果, 失败与调试事项, 准入结论]
+  - id: regress_plan
+    folder: regress_doc
+    match: "_regress_plan\\.md$"
+    stop_min: 13
+    stop_max: 13
+    chapters: [分层与触发, 种子策略, 波形与日志策略, 并行与算力, 失败分诊与用例记录, 归档种子, 报告与升级]
+  - id: regress_report
+    folder: evidence
+    match: "_regress_report\\.md$"
+    stop_min: 13
+    stop_max: 13
+    chapters: [批次与版本, 通过失败统计, 失败分诊与去重, 用例记录, 归档种子, 结论]
+  - id: cov_report
+    folder: evidence
+    match: "_cov_report\\.md$"
+    stop_min: 14
+    stop_max: 14
+    chapters: [数据来源与合并, 功能覆盖, 代码覆盖, 未覆盖归因, 补用例与补约束, 豁免, 结论]
+  - id: gls_plan
+    folder: regress_doc
+    match: "_gls_plan\\.md$"
+    stop_min: 15
+    stop_max: 15
+    chapters: [目标与范围, 网表与 SDF 来源, 零延迟与 SDF 两档, X 与 DFT, 存储模型, 通过准则, 豁免]
+  - id: gls_report
+    folder: evidence
+    match: "_gls_report\\.md$"
+    stop_min: 15
+    stop_max: 15
+    chapters: [网表与 SDF 版本, 零延迟结果, SDF 结果, X 与 notifier, 违例与豁免, 结论]
+  - id: signoff
+    folder: signoff
+    match: "_verif_signoff\\.md$"
+    stop_min: 16
+    stop_max: 16
+    chapters: [范围与版本, 计划闭合, 覆盖率, 回归, 断言, 缺陷与豁免, GLS, 工具与可复现, 残余风险, 结论]
+# columns 只登记由 S6 闸门机械核对的表；其余表按模板正文写作，不由 S6 校验。
+columns:
+  输入清单: [类型, 包内路径, 摘要, 说明]
+  功能点清单: [VP-ID, 功能点, 来源, 模块, 风险, 验证引擎, 通过准则, 覆盖 bin]
+  用例规划: [CASE-ID, 功能点, 场景, 类型, 配置, 约束 ID, 判据, 覆盖 bin, 优先级, 种子策略, 状态]
+  组件说明书: [组件, 规格章节, 文件, 类名, 职责, 关键成员, config_db 路径, 时钟域, owner]
+  检查器与比对节点: [CHECK-ID, 功能点, 期望来源, 实际来源, 比对时机, 容差, 首次错误格式, 常见误报]
+  对账表: [R-ID, 代码符号, 输入表行, 来源, 覆盖 bin, 状态]
+  方法矩阵: [ST-ID, 类别, 期望, 实际, 运行记录, 结论]
+  追溯矩阵: [功能点, 来源, 用例, 覆盖 bin, 最近结果, 状态, 断点]
+  端口表: [名字, 方向, 位宽, 时钟域, 说明, 来源]
+  寄存器表: [寄存器, 地址偏移, 位域, 属性, 复位值, 说明]

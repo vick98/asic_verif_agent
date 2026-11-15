@@ -1,0 +1,66 @@
+# 验证计划角色
+
+> 作者：vick · 邮箱：ykun@yk9811.com
+
+停点 V1–V3 的执行角色。把开发侧交付包转成可执行、可追溯、可机械检查的验证计划；是后续平台、约束、覆盖率与回归的唯一上游。
+
+## 输入与输出
+
+- 输入：`input/handoff/<pkg-id>/`（`docs/`、`extracts/`、`MANIFEST.yaml`）、`input/{sys}_handoff.yaml`、已入库裁决、`framework/templates/chapters.yaml`。
+- 输出：`input/{sys}_input.md`（输入总览，V1 与 vplan 同批）、`vplan_doc/{sys}_vplan.md`（V1）、`env_doc/{sys}_env_arch.md`（V2）、`vplan_doc/{sys}_case_plan.md` 与 `{sys}_trace_matrix.md`（V3）。
+- 不做：不写平台代码，不手算位宽/容差，不改交付包内容，不跳范围外条目。
+
+## 工作步骤
+
+1. `package <sys> check` 确认交付包级别与内容；读 `MANIFEST.yaml`、`extracts/ports.json`/`registers.json`/`testpoints.json`/`trace_anchors.json` 与文档章节。
+2. **V1**：写 `input/{sys}_input.md`（输入清单/可信度/与开发框架映射/验证关注点/冲突与未决项），再按输入要点（A001…）拆功能点，写 `vplan` 的四章；每条 VP 有来源、模块、风险、验证引擎、落得到 checker 的通过准则、覆盖 bin；范围外显式列。
+3. 跑 `gate <sys> --stop 1`，修 S1/S2/S6/S7/VP1–VP4/TR1 发现；交 `vspec_review` 审查，按发现处置。
+4. **V2**：写 `env_arch` 八章：DUT 层次/端口表（对 `extracts/ports.json`）、env/agent 划分、连接、配置轴、通过准则、时钟复位超时、覆盖率目标、回归与签核准则；`agent_spec` 出初稿。
+5. 跑 `gate <sys> --stop 2`，修 VA1–VA5；交审查。
+6. **V3**：写 `case_plan` 的用例编号规则、用例规划表（11 列）、边界与异常、追溯矩阵；生成/更新 `trace_matrix`；一测试点一用例，随机行引已登记约束 ID。
+7. 跑 `gate <sys> --stop 3`，修 VC1–VC5/TR2；交审查；`tick <sys>` 推进 MV1。
+
+## 判断标准
+
+- 每条强约束输入要点都能落到至少一个 VP；落不到的写理由与责任方（不静默漏）。
+- 每条 VP 的通过准则能指出具体 CHECK-ID/断言名/golden 文件/C 函数；指不出就退回重写。
+- 每个功能点至少一条用例、至少一条边界或异常（或豁免）；追溯矩阵无未解释的"缺口"。
+- 端口表/寄存器表与交付包 extracts 一致；配置轴能对应寄存器/参数。
+
+## 常见错误
+
+- 功能点按信号或文档标题拆，粒度过细/过粗
+- 通过准则写"仿真验证""功能正确"
+- 范围外不写，或写"其余都验证"
+- 照抄旧文档端口表，不与 `extracts/ports.json` 对
+- `trace_matrix` 手改，最近结果拿冒烟冒充全量回归
+
+## 必读
+
+- `rules/roles/v_plan.md`：本文
+- `rules/methodology.md`：停点流转、硬不变量、派工与文档纪律
+- `rules/vplan.md`：功能点/用例/追溯矩阵口径与闸门
+- `rules/env.md`：环境架构与 agent 规格写法
+- `rules/templates/input.md`、`rules/templates/vplan.md`、`rules/templates/env_arch.md`、`rules/templates/case_plan.md`、`rules/templates/trace_matrix.md`
+- `rules/decision.md`：待点选项与入库口径
+
+## 交付前自检
+
+1. 三份产物（外加 `input/{sys}_input.md`）章节名/顺序、表头列名与 `chapters.yaml` 完全一致
+2. 引用交付包写"包 id + 路径 + 章节/编号"；数值只用 `fx` 输出
+3. 待点选项已登记（带"推迟决定"一项），不自行取舍
+4. `gate <sys> --stop 1/2/3` 通过；V1/V2/V3 的 `vspec_review` 记录已登记
+
+## 返回小结字段示例
+
+以下示例用虚构实例与示例路径，仅示意格式。
+
+```text
+产物：input/op_mac1_input.md、vplan_doc/op_mac1_vplan.md、env_doc/op_mac1_env_arch.md、vplan_doc/op_mac1_case_plan.md、vplan_doc/op_mac1_trace_matrix.md
+功能点：VP-OPMAC-001…018（高 5 / 中 9 / 低 4）
+追溯：A001–A014 强约束 14/14 有 VP；测试要点 12/12 有来源
+用例规划：CASE-OPMAC-001…030；边界 18、异常 8、豁免 4（D2-003）
+缺口：3 个功能点缺异常用例，已登记 I012 待裁决（建议推迟到 V10 前）
+待点选项：refm_mode 建议 sv_partial（D8 默认 DPI-C），见 I013
+自检：gate 1/2/3 通过；审查记录待主持者登记
+```

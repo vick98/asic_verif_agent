@@ -1,0 +1,317 @@
+# 作者：vick
+# 邮箱：ykun@yk9811.com
+version: 2
+states:
+  - 未开始
+  - 进行中
+  - 已送审
+  - 完成（审核通过）
+transitions:
+  未开始: [进行中]
+  # "进行中 → 完成（审核通过）"是引擎 tick 的实际口径：tick 相位③（自动完成）与
+  # 相位④（复核恢复）把判据齐备的自动归属停点从"进行中"直接置完成，不经"已送审"
+  # （engine/stops.py 的 _tick_auto_complete / _finish_stop）。advance 不开放这条
+  # 转移——它只保留退回进行中（--to 进行中）与带违例送审（--to 已送审 --allow-violation），
+  # 所以这里补声明只为对齐状态机事实，不改变 advance 的可用路径。
+  进行中: [已送审, "完成（审核通过）"]
+  已送审: ["完成（审核通过）", 进行中]
+  完成（审核通过）: [进行中]
+# 阶段号与分阶段裁决表标题（唯一事实源）。停点用 `stage:` 指向这里：阶段号只决定
+# D 号前缀（`D<阶段>-NNN`）与分阶段裁决表的分组，与停点号无关；新增阶段在这里加一行，
+# 状态的分桶与渲染跟着模型走。声明序即分阶段裁决表的顺序。
+stages:
+  0: STEP0 验证输入
+  1: STEP1 验证规划
+  2: STEP2 平台规格
+  3: STEP3 平台实现与自测
+  5: STEP5 仿真与签核
+# 里程碑。"待里程碑"是派生显示态（停点内部仍是
+# "已送审"），不进 states。terminal: true 表示要终端照抄（只 MV3）。
+milestones:
+  - id: MV1
+    name: 验证方案确认
+    covers: [1, 2, 3]
+    blocks: [4]
+    terminal: false
+    notes: {min: 3, max: 6}
+  - id: MV2
+    name: 平台冻结
+    covers: [4, 5, 6, 7, 8, 9, 10, 11]
+    blocks: [12]
+    terminal: false
+    notes: {min: 3, max: 6}
+  - id: MV3
+    name: 验证签核放行
+    covers: [12, 13, 14, 15, 16]
+    blocks: []
+    terminal: true
+    notes: {min: 3, max: 6}
+# 动作策略表（唯一事实源）。hosts 渲染时生成本表进 AGENTS.md 与两张主持卡，
+# 规则正文只引用不重复。class 取值：auto / decision / milestone / redline。
+# requires 是动作执行的前提标识，引擎按动作表的 requires 经 policy.require 执行；redline 永不自动。
+actions:
+  # stops 是机器可读的停点归属：引擎按这里判定"该停点自动完成还是由
+  # 里程碑完成"，不许在代码里另写常量。两表合起来正好覆盖行 1–16。
+  - id: stop_done_auto
+    name: 停点送完成（自动归属，逐行见停点总表）
+    class: auto
+    requires: [gate_pass, no_blocking, no_open_item, review_record]
+    stops: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15]
+  - id: stop_done_milestone
+    name: 停点送完成（里程碑归属，逐行见停点总表）
+    class: milestone
+    stops: [11, 16]
+  - id: decision_directional
+    name: 方向/数值裁决的入库、改写、撤回
+    class: redline
+  - id: decision_record
+    name: 记录类裁决的入库、改写
+    class: auto
+  - id: review_record
+    name: 停点/平台审查记录
+    class: auto
+    requires: [author_ne_reviewer, blocking_zero]
+  - id: waive_add
+    name: 豁免
+    class: auto
+    requires: [decision_exists_directional]
+  - id: problem_close
+    name: 关闭阻断问题
+    class: auto
+    requires: [evidence_exists_later]
+  - id: problem_close_tradeoff
+    name: 关闭需要取舍的阻断问题
+    class: redline
+  - id: item_end
+    name: 调试事项闭合
+    class: auto
+  - id: debug_fix_l0_l1
+    name: 调试定修法 L0/L1
+    class: auto
+  - id: debug_fix_l2_l3
+    name: 调试回修升级 L2/L3
+    class: decision
+    requires: [decision_id]
+  - id: allow_violation
+    name: 带违例送审
+    class: redline
+    requires: [decision_id]
+  - id: cov_threshold_down
+    name: 下调覆盖率阈值
+    class: redline
+    requires: [decision_id]
+  - id: marks_harvest
+    name: 走查标记收割
+    class: auto
+  - id: git_snapshot
+    name: 停点完成或里程碑通过后的 git 快照
+    class: auto
+  - id: dispatch_batch
+    name: 派工分批范围
+    class: auto
+  - id: constraint_confirm
+    name: 随机约束输入与确认
+    class: decision
+    requires: [decision_id]
+  - id: model_accept
+    name: 参考模型/C 模型接入方式接受
+    class: decision
+    requires: [decision_id]
+  - id: gls_exemption
+    name: 网表仿真时序违例豁免
+    class: decision
+    requires: [decision_id]
+  - id: milestone_confirm
+    name: 里程碑确认
+    class: redline
+  - id: flow_policy_change
+    name: 修改动作策略表或里程碑定义
+    class: redline
+  - id: multi_sys_pick
+    name: 多验证实例在途时的消歧选择
+    class: decision
+stops:
+  # stage: 阶段号，指向上面 stages: 表（D 号前缀与分阶段裁决表分组，不写死停点号）。
+  # review: 该停点的独立审查要求，引擎按本字段判（flow.stop_review，不再写死停点号）：
+  #   vspec_review           验证计划/规格/约束/覆盖计划的停点级审查，绑停点产物指纹；
+  #   tb_review             平台/组件/用例/自测的停点级审查，绑停点产物指纹；
+  #   signoff_review        验证签核的独立审查，绑输入摘要（签核产物由引擎渲染）；
+  #   none                  不需要审查记录，审查就是闸门与运行记录本身。
+  # blocked_by_items: 存在在途调试事项时是否挡该停点送审（true 即挡）。
+  # inputs: 可选的额外产物摘要来源（本实例目录或交付包）；不写则只对 product 算指纹。
+  # trace: 是否在该停点触发需求追溯闸门（TR1/TR2）。
+  - id: 1
+    step: VINPUT
+    name: 验证输入与功能点拆解
+    stage: 0
+    depends_on: []
+    role: v_plan
+    gates: [handoff, docs, vplan]
+    review: vspec_review
+    blocked_by_items: false
+    trace: true
+    inputs: [input/]
+    product: vplan_doc/{sys}_vplan.md
+  - id: 2
+    step: VPLAN
+    name: 验证方案与环境架构
+    stage: 1
+    depends_on: [1]
+    role: v_plan
+    gates: [docs, vspec]
+    review: vspec_review
+    blocked_by_items: false
+    product: env_doc/{sys}_env_arch.md
+  - id: 3
+    step: VPLAN
+    name: 用例规划与追溯矩阵
+    stage: 1
+    depends_on: [2]
+    role: v_plan
+    gates: [docs, vplan, trace]
+    review: vspec_review
+    blocked_by_items: false
+    trace: true
+    inputs: ["vplan_doc/{sys}_trace_matrix.md"]
+    product: vplan_doc/{sys}_case_plan.md
+  - id: 4
+    step: VSPEC
+    name: 平台骨架与 IO 接口/连线
+    stage: 2
+    depends_on: [3]
+    role: v_env
+    gates: [tbstruct]
+    review: tb_review
+    blocked_by_items: false
+    # 骨架指纹只覆盖 V4 自己产出的文件；后续停点往 testbench/ 下写的
+    # rand/comp/tc/cov/stub/seq 不参与 V4 指纹（否则正常产出会把 V4 判成过期）。
+    exclude: ["testbench/{dut}/rand/", "testbench/{dut}/comp/", "testbench/{dut}/tc/",
+              "testbench/{dut}/cov/", "testbench/{dut}/stub/", "testbench/{dut}/seq/"]
+    product: testbench/
+  - id: 5
+    step: VSPEC
+    name: 随机约束输入与确认
+    stage: 2
+    depends_on: [3]
+    role: v_rand
+    gates: [docs, rand]
+    review: vspec_review
+    blocked_by_items: false
+    product: vplan_doc/{sys}_rand_input.md
+  - id: 6
+    step: VSPEC
+    name: 随机约束实现
+    stage: 2
+    depends_on: [5]
+    role: v_rand
+    gates: [rand]
+    review: tb_review
+    blocked_by_items: false
+    inputs: ["testbench/{dut}/rand/"]
+    product: vplan_doc/{sys}_rand_spec.md
+  - id: 7
+    step: VSPEC
+    name: 组件实现与参考/比对/断言接入
+    stage: 2
+    depends_on: [2, 4]
+    role: v_refm
+    gates: [refm, golden]
+    review: tb_review
+    blocked_by_items: false
+    inputs: ["testbench/{dut}/comp/", model/]
+    product: env_doc/
+  - id: 8
+    step: VSPEC
+    name: 寄存器模型生成与嵌入
+    stage: 2
+    depends_on: [2]
+    role: v_ral
+    gates: [ral]
+    review: tb_review
+    blocked_by_items: false
+    product: regmodel/
+  - id: 9
+    step: VSPEC
+    name: 覆盖率计划与模型
+    stage: 2
+    depends_on: [1, 3]
+    role: v_cov
+    gates: [docs, covplan]
+    review: vspec_review
+    blocked_by_items: false
+    product: cov_doc/
+  - id: 10
+    step: VSPEC
+    name: 用例编写
+    stage: 2
+    depends_on: [4, 6, 7, 8, 9]
+    role: v_env
+    gates: [tc]
+    review: tb_review
+    blocked_by_items: false
+    product: testbench/{dut}/tc/
+  - id: 11
+    step: VIMPL
+    name: 平台自测（pre-RTL）
+    stage: 3
+    depends_on: [10]
+    role: v_regress
+    gates: [selftest, debugmap]
+    review: tb_review
+    blocked_by_items: true
+    inputs: [testbench/, model/, debug_doc/]
+    product: evidence/{sys}_tb_selftest.md
+  - id: 12
+    step: VRUN
+    name: 冒烟与平台准入
+    stage: 5
+    depends_on: [11]
+    role: v_regress
+    gates: [handoff, smoke, sim]
+    review: none
+    blocked_by_items: true
+    inputs: [testbench/, input/handoff/]
+    product: evidence/{sys}_smoke_report.md
+  - id: 13
+    step: VRUN
+    name: 回归与缺陷闭环（长随机 + 用例记录）
+    stage: 5
+    depends_on: [12]
+    role: v_regress
+    gates: [regress, sim]
+    review: none
+    blocked_by_items: true
+    inputs: [testbench/, input/handoff/]
+    product: evidence/{sys}_regress_report.md
+  - id: 14
+    step: VRUN
+    name: 覆盖率收集与增强
+    stage: 5
+    depends_on: [13]
+    role: v_cov
+    gates: [coverage]
+    review: none
+    blocked_by_items: true
+    inputs: [cov_doc/, testbench/]
+    product: evidence/{sys}_cov_report.md
+  - id: 15
+    step: VRUN
+    name: 网表仿真（GLS）
+    stage: 5
+    depends_on: [13]
+    role: v_gls
+    gates: [handoff, gatelevel]
+    review: none
+    blocked_by_items: true
+    inputs: [testbench/, input/handoff/]
+    product: evidence/{sys}_gls_report.md
+  - id: 16
+    step: VRUN
+    name: 验证签核
+    stage: 5
+    depends_on: [12, 13, 14, 15]
+    role: v_signoff
+    gates: [signoff]
+    review: signoff_review
+    blocked_by_items: true
+    product: signoff/{sys}_verif_signoff.md

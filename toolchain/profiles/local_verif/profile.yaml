@@ -1,0 +1,20 @@
+# 作者：vick
+# 邮箱：ykun@yk9811.com
+id: local_verif
+title: 本地骨架剖面（无 EDA，跑框架/文档/闸门自检）
+transport: local
+local_root: ""
+tools:
+  sim: {available: false}
+  selftest: {available: false}
+  coverage: {available: false}
+  gls: {available: false}
+  lint: {available: false}
+  dpi: {available: false}
+uvm:
+  version: "1.2"
+coverage_defaults:
+  line: 80
+  cond: 70
+  fsm: 80
+  tgl: 60

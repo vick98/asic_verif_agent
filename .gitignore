@@ -1,0 +1,34 @@
+__pycache__/
+*.pyc
+.DS_Store
+**/work/
+**/dc/
+**/pt/
+**/lint/
+
+# 写权限台账是运行期协调记录（超时自动释放），不进版本库
+locks/
+
+# eda-mcp（toolchain/eda-mcp，E-0a）：编译产物与离线依赖不进版本库
+toolchain/eda-mcp/src/eda_mcp/native/fsdbq
+toolchain/eda-mcp/src/eda_mcp/native/*.o
+toolchain/eda-mcp/install/site/
+toolchain/eda-mcp/install/vendor/*.whl
+toolchain/eda-mcp/.uvcache/
+
+# 仿真/lint 运行期工作目录锁，不进版本库
+.run.lock*
+
+# 验证实例运行期工具目录（framework/state.py 的 TOOL_DIRS）与状态备份/锁文件
+**/coverage/
+**/regress/
+**/gls/
+**/gls_build/
+**/.state.lock
+**/.state_backups/
+
+# .mcp.json 是个人机器专属配置（hosts 按当前剖面生成），勿进库
+.mcp.json
+
+# pytest 运行期缓存目录，不进版本库
+.pytest_cache/
