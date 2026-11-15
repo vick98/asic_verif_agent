@@ -141,7 +141,7 @@ python3 script/framework.py doctor    # 自检 Python / PyYAML / 工具链剖面
 | 剖面 | 用途 |
 |------|------|
 | `local_verif` | 本机离线（默认激活）：没有 EDA 工具，只能跑框架、文档、闸门与生成器自检 |
-| `wsl_eda_verif` | 远程 EDA 机模板（SSH + VCS + UVM 1.2）：把剖面里的 ssh 主机/账号/镜像根/license 占位值换成你的环境，即可真编译、真仿真、真覆盖率 |
+| `wsl_eda_verif` | 远程 EDA 机模板（SSH + VCS + UVM 1.2）：把剖面里的 ssh 主机/账号/镜像根/license 占位值换成你的环境，即可真编译、真仿真、真覆盖率（占位值逐项清单见 4.3） |
 
 切换剖面只需改 `toolchain/active` 这个文件，里面写剖面目录名，例如：
 
@@ -151,6 +151,25 @@ echo wsl_eda_verif > toolchain/active    # 跑真仿真
 ```
 
 > 没有 EDA 也能用这个框架：写计划、搭平台骨架、生成 RAL、做闸门检查都不需要仿真器；只有"跑起来出证据"才需要。
+
+### 4.3 导入后需要重新配置的清单
+
+本仓库是原始框架**去除个人与环境信息**后的公开版本：主机名、账号、license 地址
+一律不进库，仓库里出现的 `YOUR_EDA_HOST`、`YOUR_USER`、`/home/YOUR_USER`、
+`27000@LICENSE_HOST`、`/path/to/...` 全部是占位符。默认剖面 `local_verif` 不需要
+任何配置，克隆下来即可跑 4.1 的 `doctor` 与第 5 节的自检；要用到哪些能力，就按下表配对应的行：
+
+| 要做什么 | 配哪里 | 怎么配 |
+|----------|--------|--------|
+| 切换剖面 | `toolchain/active` | 默认 `local_verif`（离线自检）；跑真仿真改成 `wsl_eda_verif` |
+| 接你自己的远端 EDA 机 | `toolchain/profiles/wsl_eda_verif/profile.yaml` | 把 `ssh_alias`、`account`、`mirror_root`、`license` 四个占位值换成你的环境；再核对 `tool_root`、`expect_versions` 与 `eda_mcp.verdi_home` 的工具版本路径是否与你的机器一致 |
+| 重新生成 `.mcp.json` | 仓库根（不随库分发，已被 `.gitignore`） | 剖面配好后跑 `python3 script/framework.py hosts` 按当前剖面重新生成，MCP 客户端经它经 SSH 拉起远端 eda-mcp；`local_verif` 下不会生成、也不需要 |
+| 安装远端 eda-mcp | 远端 EDA 机 | `python3 script/framework.py eda-mcp install`（源码随库分发，直接安装）；stdio 传输零依赖、离线机可用，只有走 HTTP 传输才需要先在有网机器上跑 `toolchain/eda-mcp/install/fetch-vendor.sh` 取官方 SDK wheel |
+| 导入你自己的设计交付包 | `handoff/`（库里只有 README，无真实交付包） | 在设计侧仓库用 `python3 tools/handoff_export.py …` 导出，再按第 5 节第 3 步导入并 `package … check` |
+| （可选）换成你自己的署名 | `framework/hosts/render.py` 的 `AUTHOR_LINE`、`LICENSE` | 改源文件后重跑 `python3 script/framework.py hosts` 让生成物同步；不改也不影响运行（见第 13、14 节） |
+
+> 这份清单与剖面注释一致：主机相关的值只进剖面（`toolchain/profiles/`），不进
+> 框架代码。所以换机器、换账号永远只改剖面一处，框架本身与验证实例不用动。
 
 ---
 
