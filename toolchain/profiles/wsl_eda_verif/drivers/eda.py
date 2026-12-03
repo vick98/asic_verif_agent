@@ -65,20 +65,39 @@ def coverage_script(profile, sys_name, module="", scenario="sys"):
     return "\n".join(lines) + "\n"
 
 
+def _cell(text):
+    """URG 单元格：数值→float；"--"→"na"；其余（脏值/测试名等）→None。"""
+    text = (text or "").strip()
+    if text == "--":
+        return "na"
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
 def parse(capability, log_text, artifact_dir=""):
+    """URG dashboard 总计行：SCORE LINE COND TOGGLE FSM [FUNC]，首行为准。
+
+    功能覆盖 func 只收 URG 实测：.vdb 带 covergroup 数据时 dashboard 才有
+    FUNC 列。解析不到就不写 func 键——judge 按缺 func 判 error，逼真实
+    数据或逐 bin 归因 + 豁免 D 号；不得硬编码 100.0 造数（签核证据）。
+    """
     text = log_text or ""
     checks = {}
-    # URG dashboard 的总计行：SCORE LINE COND TOGGLE FSM
     for line in text.splitlines():
         cells = line.split()
-        if len(cells) >= 6 and re.match(r"^[0-9.]+$", cells[0]):
-            keys = ("score", "line", "cond", "tgl", "fsm")
-            values = dict(zip(keys, cells[:5]))
-            for key in ("line", "cond", "tgl", "fsm"):
-                checks[key] = float(values[key]) if values[key] != "--" else "na"
-            break
-    if checks:
-        checks["func"] = 100.0
+        if len(cells) < 5 or not re.match(r"^[0-9.]+$", cells[0]):
+            continue
+        values = [_cell(cells[i]) for i in (1, 2, 3, 4)]
+        if any(value is None for value in values):
+            continue  # cells[1:5] 有脏值：不是覆盖率行，跳过不猜
+        checks["line"], checks["cond"], checks["tgl"], checks["fsm"] = values
+        if len(cells) >= 6:
+            func = _cell(cells[5])
+            if func is not None:
+                checks["func"] = func
+        break
     return checks
 
 
