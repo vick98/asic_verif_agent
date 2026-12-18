@@ -2,7 +2,7 @@
 
 > 作者：vick · 邮箱：ykun@yk9811.com
 
-对应章节模型的 `refm_spec`（停点 V7）。产物：`env_doc/{dut}_refm_spec.md`。正文从第 2 章起，章节与顺序以 `framework/templates/chapters.yaml` 的 `refm_spec` 条目为准；规则见 `rules/refm.md`，交付前自检见 `rules/roles/v_refm.md`。
+对应章节模型的 `refm_spec`（停点 V8）。产物：`env_doc/{dut}_refm_spec.md`。正文从第 2 章起，章节与顺序以 `framework/templates/chapters.yaml` 的 `refm_spec` 条目为准；规则见 `rules/refm.md`，交付前自检见 `rules/roles/v_refm.md`。
 
 ## 2 模型范围与算法
 
@@ -40,16 +40,16 @@
 ## 6 与 C 模型或 golden 关系
 
 - `refm_mode`：`sv` / `sv_partial` / `c_model` / `none`（与 `refm_contract` 一致）。
-- 与 C 模型的分工边界（谁算哪段、谁管时序）、与 golden 向量的关系（校准/抽查/兜底）。
+- 与 C 模型的分工边界（谁算哪段、谁管时序）、与 golden 向量的关系（抽查/兜底；本框架不校准模型，校准材料只作外部交付信息登记）。
 - `none` 时写已入库裁决号与兜底 oracle（golden/SVA）。
 
 ## 7 自检与校准
 
 - 自检：已知输入-输出对（手算/规格例子）逐条跑通；边界值、复位值、饱和点各至少一例。
-- 校准：C 模型对 golden 向量校准通过；校准记录由 refm 闸门读 `model_manifest.json` 核对；校准向量来源、通过率、差异记录。
+- 自检与交叉核对：refm/golden/C 模型同一输入比对差异 ≤ 容差；C 模型接入 sanity（wrapper 加载、比对通道真实比对，`VG3` 只查 manifest 的 digest/version/api）。
 - 与 `selftest` 的 ST-09 交叉核对对应：refm vs golden/C 模型差异有解释。
 
-示例：校准向量 200 条，200/200 通过；边界例子 8 条，全部一致。
+示例：交叉核对向量 200 条，200/200 一致；边界例子 8 条，全部一致。
 
 ## 8 版本与登记
 
@@ -58,4 +58,4 @@
 | 模型版本/摘要 | `model_manifest.json` 的 source/binary digest |
 | 生成/依赖 | 生成脚本、第三方库、工具版本 |
 | owner | 维护角色 |
-| 变更触发 | 模型改动 → 摘要变 → V11/V13 重跑 |
+| 变更触发 | 模型改动 → 摘要变 → V8 退回并重绑 V11/V12 及后续证据 |

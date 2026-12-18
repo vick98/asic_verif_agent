@@ -77,7 +77,7 @@ RESULT FAIL / 首条 TB_ERROR / 断言失败 / 超时挂死 / 覆盖率洞
 | `env` | vif/config_db 下发错、agent 连接错、phase/objection、复位/超时、RAL 镜像错 | `testbench/{dut}/` 的 env/agent/cfg/ral 接线 | 采样点要在 monitor、不在 driver |
 | `tb` | sequence 激励时序错、用例期望写错、race/跨 seed 污染、replay 不复现 | `testbench/{dut}/tc/`、`seq/` | 改完重跑自测（V11） |
 | `spec` | 规格书自身矛盾/缺关键参数、节拍或复位语义没写清 | 上游交付包（走 V2D 反馈），验证侧回填 env_arch/agent_spec 的引用 | 不在验证实例内改开发文档 |
-| `constraint` | 随机分布够不到边界、非法组合未约束、解空间过紧/矛盾 | `testbench/{dut}/rand/` 与 `vplan_doc/{sys}_rand_*.md` | 改约束要回 V6 并按指纹级联；取值类改动走裁决 |
+| `constraint` | 随机分布够不到边界、非法组合未约束、解空间过紧/矛盾 | `testbench/{dut}/rand/` 与 `vplan_doc/{sys}_rand_spec.md` | 改公共约束回 V5（并回 V2 约束清单） 并按指纹级联；取值类改动走裁决 |
 | `golden` | 黄金数据过期、生成脚本/输入改过、格式不符 | `testbench/{dut}/data/` 与 `golden` 登记 | 旧数据不得继续当有效期望 |
 | `vplan` | 功能点漏了/重复、通过准则落不到 checker、覆盖 bin 与用例对不上 | `vplan_doc/`（V1–V3）与 `cov_doc/` | 范围变化属方向性，走裁决并回退对应停点 |
 

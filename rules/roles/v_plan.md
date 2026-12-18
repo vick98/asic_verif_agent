@@ -2,22 +2,22 @@
 
 > 作者：vick · 邮箱：ykun@yk9811.com
 
-停点 V1–V3 的执行角色。把开发侧交付包转成可执行、可追溯、可机械检查的验证计划；是后续平台、约束、覆盖率与回归的唯一上游。
+停点 V1–V3 的执行角色。把开发侧交付包转成可执行、可追溯、可机械检查的验证规划基线：输入验收（V1）、VPLAN 功能/寄存器/接口清单与 AC/HC 约束前移（V2）、VSPEC 三类规格与基础用例目录基线（V3）；是后续平台、约束、覆盖率与回归的唯一上游。
 
 ## 输入与输出
 
 - 输入：`input/handoff/<pkg-id>/`（`docs/`、`extracts/`、`MANIFEST.yaml`）、`input/{sys}_handoff.yaml`、已入库裁决、`framework/templates/chapters.yaml`。
-- 输出：`input/{sys}_input.md`（输入总览，V1 与 vplan 同批）、`vplan_doc/{sys}_vplan.md`（V1）、`env_doc/{sys}_env_arch.md`（V2）、`vplan_doc/{sys}_case_plan.md` 与 `{sys}_trace_matrix.md`（V3）。
+- 输出：`vplan_doc/{sys}_input_review.md`（V1 输入验收）、`vplan_doc/{sys}_vplan.md`（V2：功能/寄存器/接口清单 + AC/HC 约束清单）、`vplan_doc/{sys}_vspec.md` + `{sys}_case_plan.md` + `{sys}_case_catalog_base.yaml` + `{sys}_trace_matrix.md`（V3：VSPEC 三类规格与基础用例基线）。
 - 不做：不写平台代码，不手算位宽/容差，不改交付包内容，不跳范围外条目。
 
 ## 工作步骤
 
 1. `package <sys> check` 确认交付包级别与内容；读 `MANIFEST.yaml`、`extracts/ports.json`/`registers.json`/`testpoints.json`/`trace_anchors.json` 与文档章节。
-2. **V1**：写 `input/{sys}_input.md`（输入清单/可信度/与开发框架映射/验证关注点/冲突与未决项），再按输入要点（A001…）拆功能点，写 `vplan` 的四章；每条 VP 有来源、模块、风险、验证引擎、落得到 checker 的通过准则、覆盖 bin；范围外显式列。
+2. **V1**：写 `vplan_doc/{sys}_input_review.md`（输入清单与缺失登记/可信度与冲突/输入追溯）：六类输入逐类核对，缺的类确认 `MANIFEST.known_gaps` 已按组名登记并写影响面。
 3. 跑 `gate <sys> --stop 1`，修 S1/S2/S6/S7/VP1–VP4/TR1 发现；交 `vspec_review` 审查，按发现处置。
-4. **V2**：写 `env_arch` 八章：DUT 层次/端口表（对 `extracts/ports.json`）、env/agent 划分、连接、配置轴、通过准则、时钟复位超时、覆盖率目标、回归与签核准则；`agent_spec` 出初稿。
+4. **V2**：写 `vplan` 的清单与约束章节：功能点清单（VP-ID/来源/风险/引擎/通过准则/覆盖 bin）、寄存器清单与接口清单（对 `extracts/ports.json`、`registers.json` 逐名）、**算法约束清单（AC-ID + 公共 R-ID）**与**硬件约束清单（HC-ID）**（约束前移，方案 §6.2）；随机约束确认走 `constraint_confirm` 点选入库（`VR7`）。
 5. 跑 `gate <sys> --stop 2`，修 VA1–VA5；交审查。
-6. **V3**：写 `case_plan` 的用例编号规则、用例规划表（11 列）、边界与异常、追溯矩阵；生成/更新 `trace_matrix`；一测试点一用例，随机行引已登记约束 ID。
+6. **V3**：写 `vspec` 三类规格（配置流程 CFG-ID、DUT 工作与驱动流程 FLOW-ID、比对节点 CHECK-ID，引用闭合 `VS3`）；写 `case_plan` 用例规划（层级/激励/动态参数矩阵）与 `_case_catalog_base.yaml` 基础用例目录——**V3 只强制 basic 完整**，进阶/增强/定向允许只登记 backlog；生成/更新 `trace_matrix`。
 7. 跑 `gate <sys> --stop 3`，修 VC1–VC5/TR2；交审查；`tick <sys>` 推进 MV1。
 
 ## 判断标准
@@ -60,7 +60,7 @@
 功能点：VP-OPMAC-001…018（高 5 / 中 9 / 低 4）
 追溯：A001–A014 强约束 14/14 有 VP；测试要点 12/12 有来源
 用例规划：CASE-OPMAC-001…030；边界 18、异常 8、豁免 4（D2-003）
-缺口：3 个功能点缺异常用例，已登记 I012 待裁决（建议推迟到 V10 前）
+缺口：3 个功能点缺异常用例，已登记 I012 待裁决（建议推迟到 V11 前）
 待点选项：refm_mode 建议 sv_partial（D8 默认 DPI-C），见 I013
 自检：gate 1/2/3 通过；审查记录待主持者登记
 ```

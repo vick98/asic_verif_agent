@@ -49,5 +49,5 @@ class InitTickTest(RepoTest):
         from framework.engine import status_report
         init_sys(root, "demo")
         text = status_report(root, "demo")
-        self.assertIn("验证输入与功能点拆解", text)
+        self.assertIn("验证输入包验收与输入追溯", text)
         self.assertIn("rules/host/plan.md", text)

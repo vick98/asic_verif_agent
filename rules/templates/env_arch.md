@@ -2,7 +2,7 @@
 
 > 作者：vick · 邮箱：ykun@yk9811.com
 
-对应章节模型的 `env_arch`（停点 V2）。产物：`env_doc/{sys}_env_arch.md`。正文从第 2 章起，章节与顺序以 `framework/templates/chapters.yaml` 的 `env_arch` 条目为准；写法细则见 `rules/env.md`，交付前自检见 `rules/roles/v_plan.md`。
+对应章节模型的 `env_arch`（停点 V4）。产物：`env_doc/{sys}_env_arch.md`。正文从第 2 章起，章节与顺序以 `framework/templates/chapters.yaml` 的 `env_arch` 条目为准；写法细则见 `rules/env.md`，交付前自检见 `rules/roles/v_plan.md`。
 
 ## 2 DUT 顶层与层次
 

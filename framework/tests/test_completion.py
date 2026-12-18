@@ -18,12 +18,16 @@ VPLAN = doc("demo 验证计划", [
     ("风险与验证引擎", "复位、边界值、随机配置。"),
     ("输入追溯", "VP-DEMO-001 ← A001（强约束）。"),
 ])
-INPUT = doc("demo 验证输入", [
-    ("输入清单", "| 类型 | 包内路径 | 摘要 | 说明 |\n|---|---|---|---|\n| info | docs/info_input/demo_info_overview.md | x | 信息总览 |"),
-    ("可信度", "强约束：A001。"),
-    ("与开发框架映射", "A001 → 功能点 VP-DEMO-001；开发侧 timing_sys。"),
-    ("验证关注点", "复位、输出有效、边界。"),
-    ("冲突与未决项", "无冲突。"),
+# 停点 1（验证输入包验收与输入追溯）的产物：输入验收登记（章节模型 input_review）。
+INPUT_REVIEW = doc("demo 验证输入包验收", [
+    ("输入清单与缺失登记",
+     "| 类型 | 包内路径 | 摘要 | 说明 |\n|---|---|---|---|\n| info | docs/info_input/demo_info_overview.md | x | 信息总览 |\n"
+     "| flow | docs/flow_doc/demo_flow.md | x | 处理流程 |\n"
+     "| plan | docs/plan_doc/demo_plan.md | x | 系统方案 |\n"
+     "| spec | docs/spec_doc/demo_spec.md | x | 子系统规格 |\n"
+     "| 缺失 | （登记） | — | 算法文档、寄存器资料、接口资料未交付，登记为已知缺口 |"),
+    ("可信度与冲突", "强约束：A001。无冲突。"),
+    ("输入追溯", "A001 → 功能点 VP-DEMO-001。"),
 ])
 
 
@@ -35,7 +39,7 @@ class CompletionTest(RepoTest):
         from framework.tests import util
         init_sys(root, "demo")
         make_handoff(root, "demo")
-        write(os.path.join(root, "demo", "input", "demo_input.md"), INPUT)
+        write(os.path.join(root, "demo", "vplan_doc", "demo_input_review.md"), INPUT_REVIEW)
         write(os.path.join(root, "demo", "vplan_doc", "demo_vplan.md"), VPLAN)
         report = util.review_report(root, "demo", 1)
         review_record(root, "demo", 1, author="a", reviewer="b", report=report)

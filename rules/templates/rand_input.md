@@ -2,7 +2,7 @@
 
 > 作者：vick · 邮箱：ykun@yk9811.com
 
-对应章节模型的 `rand_input`（停点 V5）。产物：`vplan_doc/{sys}_rand_input.md`。正文从第 2 章起，章节与顺序以 `framework/templates/chapters.yaml` 的 `rand_input` 条目为准；写法细则见 `rules/rand.md`，交付前自检见 `rules/roles/v_rand.md`。V5 是决策节点：确认表每行必须有 D 号或 `problem defer`，确认动作走 `constraint_confirm`。
+> **本模板已退场**：流程改造（verification-flow-rework）后，随机约束的输入与确认前移到 VPLAN（V2）——约束清单（AC-ID + 公共 R-ID）、非法组合、分布与权重都写在 `vplan_doc/{sys}_vplan.md` 的"算法约束清单/硬件约束清单"章节（章节模型见 `framework/templates/chapters.yaml`，模板见 `rules/templates/vplan.md`），确认走 `constraint_confirm` 点选入库（`VR7`）。V5（公共随机约束实现）用 `rules/templates/rand_spec.md`。本文件保留只为避免旧引用悬空，不要按它新写产物。
 
 ## 2 随机化对象
 

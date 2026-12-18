@@ -18,12 +18,55 @@ from framework.gates.common import finding
 
 LEVEL_ORDER = {"plan": 0, "rtl": 1, "signoff": 2}
 
-# 停点 → (最低包级别, 需要出现的 kind 前缀)
+# 停点 → (最低包级别, 需要出现的 kind 前缀)。行 1 只要求 plan 级包，六类输入
+# 语义组由 INPUT_GROUPS 另行核对（方案 §6.1）。
 STOP_NEEDS = {
-    1: ("plan", ("info", "flow", "plan", "spec")),
+    1: ("plan", ()),
     12: ("rtl", ("rtl",)),
     15: ("signoff", ("netlist", "sdf")),
 }
+
+# 行 1（验证输入包验收）的六类输入语义组（方案 §6.1）：doc/code 替代组，
+# 组内任一 kind 命中即齐备；寄存器/接口资料还可由 extracts 的结构化来源替代
+# （registers.json/ports.json 非空即"代码替代文档"）；缺的类必须在 MANIFEST
+# known_gaps 里按组名显式登记（"六类输入齐备**或明确缺失**"）。
+INPUT_GROUPS = (
+    ("算法文档", ("algorithm", "algo")),
+    ("寄存器资料", ("register",)),
+    ("接口资料", ("interface",)),
+    ("子系统流程", ("flow",)),
+    ("方案", ("plan",)),
+    ("详设", ("spec",)),
+)
+
+
+def _input_group_findings(manifest, rel, pkg_dir=""):
+    """HD3（行 1）：六类输入逐组核对，缺失且未登记 known_gaps 即违例。"""
+    import json
+    import os
+    findings = []
+    item_kinds = [str(item.get("kind") or "") for item in manifest.get("items") or []]
+    declared = {str(item).strip() for item in manifest.get("known_gaps") or []}
+    # doc/code 替代：结构化 extracts 可替代对应文档组。
+    extract_ok = {}
+    for name, group in (("registers.json", "寄存器资料"), ("ports.json", "接口资料")):
+        path = os.path.join(pkg_dir, "extracts", name) if pkg_dir else ""
+        try:
+            with open(path, encoding="utf-8") as fh:
+                extract_ok[group] = bool(json.load(fh))
+        except (OSError, ValueError):
+            extract_ok[group] = False
+    for group, kinds in INPUT_GROUPS:
+        if any(k == kind or kind.startswith(k + "_")
+               for kind in item_kinds for k in kinds):
+            continue
+        if group in declared or extract_ok.get(group):
+            continue
+        findings.append(finding("HD3", rel,
+                                "输入包缺 %s（替代组 kind：%s；寄存器/接口可由 extracts "
+                                "结构化来源替代）；确属缺失时在 MANIFEST "
+                                "known_gaps 按组名登记" % (group, "/".join(kinds))))
+    return findings
 
 
 def _sha256(path):
@@ -152,7 +195,7 @@ def scan(root, name, stop, state, base):
                 continue
             findings.append(finding("HD2", os.path.relpath(path, base).replace(os.sep, "/"),
                                     "包内文件未在 MANIFEST items 登记"))
-    # HD3/HD6
+    # HD3/HD6：行 1 按六类输入语义组核对（方案 §6.1），行 12/15 按包级别与 kind。
     need = STOP_NEEDS.get(sid)
     if need:
         min_level, kinds = need
@@ -162,6 +205,8 @@ def scan(root, name, stop, state, base):
         for kind in kinds:
             if not any(k == kind or k.startswith(kind + "_") for k in item_kinds):
                 findings.append(finding("HD3", rel, "交付包缺 kind=%s" % kind))
+    if sid == 1:
+        findings.extend(_input_group_findings(manifest, rel, pkg_dir))
     # HD4
     source = manifest.get("source") or {}
     for key in ("framework", "sys", "rule_version"):

@@ -88,23 +88,30 @@ class ExtW2VplanTest(RepoTest):
 
     def _scan_vplan(self, base):
         from framework.gates import vplan as vplan_gate
-        return vplan_gate.scan(None, "demo", {"id": 1}, {}, base)
+        # 行 2（VPLAN：功能、清单与约束）——vplan 闸门的语义停点。
+        return vplan_gate.scan(None, "demo", {"id": 2}, {}, base)
 
     def _scan_case(self, base):
         from framework.gates import vplan as vplan_gate
         return vplan_gate.scan(None, "demo", {"id": 3}, {}, base)
 
-    # —— ① VC6：高风险功能点三视角 ——
+    # —— ① VC6：高风险功能点三视角（最终准出判据，V16/signoff 核；V3 不挡 backlog）——
+
+    def _final_case(self, base):
+        from framework.gates import vplan as vplan_gate
+        return vplan_gate.final_case_findings(base, "demo", {})
 
     def test_vc6_high_risk_without_stress_blocks(self):
         root, base = self._base()
         write(os.path.join(base, "vplan_doc", "demo_vplan.md"), VPLAN)
         write(os.path.join(base, "vplan_doc", "demo_case_plan.md"),
               case_plan([happy_row(), happy_row("VP-DEMO-002")]))
-        hit = [f for f in self._scan_case(base) if f.get("rule") == "VC6"]
+        hit = [f for f in self._final_case(base) if f.get("rule") == "VC6"]
         self.assertTrue(hit, "高风险功能点缺压力/长随机视角必须记 VC6")
         self.assertIn("VP-DEMO-001", hit[0]["detail"])
         self.assertNotIn("VP-DEMO-002", hit[0]["detail"], "低风险功能点不受 VC6 约束")
+        # V3（基础基线口径）不再因缺压力/长随机视角阻断。
+        self.assertEqual([f for f in self._scan_case(base) if f.get("rule") == "VC6"], [])
 
     def test_vc6_passes_with_stress_and_long_random_marks(self):
         root, base = self._base()
@@ -113,7 +120,7 @@ class ExtW2VplanTest(RepoTest):
                       "stress run with long random"):
             write(os.path.join(base, "vplan_doc", "demo_case_plan.md"),
                   case_plan([happy_row(), stress_row(scene=scene)]))
-            hit = [f for f in self._scan_case(base) if f.get("rule") == "VC6"]
+            hit = [f for f in self._final_case(base) if f.get("rule") == "VC6"]
             self.assertFalse(hit, "场景列标注 %s 应认定压力/长随机视角：%s" % (scene, hit))
 
     def test_vc6_not_fooled_by_unrelated_low_risk_stress(self):
@@ -122,7 +129,7 @@ class ExtW2VplanTest(RepoTest):
         # 压力行挂在低风险 VP-DEMO-002 上，高风险 VP-DEMO-001 仍缺视角
         write(os.path.join(base, "vplan_doc", "demo_case_plan.md"),
               case_plan([happy_row(), stress_row(vp="VP-DEMO-002")]))
-        hit = [f for f in self._scan_case(base) if f.get("rule") == "VC6"]
+        hit = [f for f in self._final_case(base) if f.get("rule") == "VC6"]
         self.assertTrue(hit and "VP-DEMO-001" in hit[0]["detail"], hit)
 
     # —— ② S8：必填章节存在且非占位 ——
@@ -134,7 +141,7 @@ class ExtW2VplanTest(RepoTest):
         text = VPLAN.replace("- 高风险功能点用定向 + 压力/长随机；低风险定向冒烟。",
                              "TODO：待补。")
         write(os.path.join(base, rel), text)
-        findings = docs_gate.check_chapter_placeholder(text, rel, 1)
+        findings = docs_gate.check_chapter_placeholder(text, rel, 2)
         hit = [f for f in findings if f.get("rule") == "S8"]
         self.assertTrue(hit, findings)
         self.assertIn("风险与验证引擎", hit[0]["detail"], "报错信息要给出章节名")
@@ -149,7 +156,7 @@ class ExtW2VplanTest(RepoTest):
             "| VP-DEMO-002 | 配置寄存器读写 | A001 | demo_dut | 低 | scb | scb:CK-002 | cg_demo.cfg |\n",
             "")
         write(os.path.join(base, rel), text)
-        findings = docs_gate.check_chapter_placeholder(text, rel, 1)
+        findings = docs_gate.check_chapter_placeholder(text, rel, 2)
         hit = [f for f in findings if f.get("rule") == "S8"]
         self.assertTrue(hit, "必填章节只有表头、没有数据行要记 S8")
         self.assertIn("功能点清单", hit[0]["detail"])

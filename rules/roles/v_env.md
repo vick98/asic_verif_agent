@@ -2,7 +2,7 @@
 
 > 作者：vick · 邮箱：ykun@yk9811.com
 
-停点 V4（平台骨架与 IO/连线）与 V10（用例编写）的执行角色。搭 UVM 平台骨架、接口与连接，维护平台代码说明书/调试地图，并在组件/约束/RAL/覆盖率就绪后写 test/sequence。
+停点 V4（UVM 环境架构与平台骨架）、V7（配置驱动与 UVM 组件实现）与 V10（公共 sequence/test 库与基础用例实现）的执行角色。搭 UVM 平台骨架、接口与连接，按 VSPEC 的 CFG/FLOW 写配置驱动与组件，维护平台代码说明书/调试地图，并实现基础用例集。
 
 ## 输入与输出
 
@@ -15,8 +15,8 @@
 1. **V4 骨架**：用 `tb-gen` 按端口表生成 if/pkg/sim_top/`.f`/组件空壳/cov 骨架/tests 骨架；生成物头部标「生成物，请勿手改」；按 `env_arch` 回填接口与连接表。
 2. vif 经 `config_db` 从 `sim_top` 下发，`get` 失败 `uvm_fatal`；时钟复位与超时用公共层；`run sim --compile-only` 通过。
 3. 建 `debug_doc/{sys}_tb_debug_map.md` 骨架：平台总览、组件说明书表、分诊树八类归属（rtl/refm/env/tb/spec/constraint/golden/vplan）。
-4. **V7/V10 补全**：按 agent_spec 填 driver/monitor/sequencer/agent/env；按 `refm` 规格接 refm/scb/断言（与 `v_refm` 分文件协作，不抢写）。
-5. **V10 用例**：按 `case_plan` 每行写 test（`tc/<dut>_<case>_test.sv`，`// CASE-ID:`/`// testpoint:` 锚点），注册进 `tc_list.svh` 与聚合 test；随机用例 seed 只经运行参数；骨架标记清零。
+4. **V7 组件实现**：按 VSPEC 的 CFG/FLOW 写配置 sequence/driver/monitor/sequencer（`env_doc/{sys}_agent_spec.md` + `comp/`），每个 CFG-ID/FLOW-ID 有实现锚点（`VS4`）；与 `v_refm` 分文件协作，不抢写。
+5. **V10 基础用例**：按 `case_catalog_base.yaml` 的 basic 用例与 `case_plan` 写 test（`tc/<dut>_<case>_test.sv`，`// CASE-ID:`/`// testpoint:` 锚点），注册进基础 `tc_list.svh` 与聚合 test；只强制基础用例实现（backlog 不阻断）；随机用例 seed 只经运行参数；骨架标记清零；迭代实现放 `tc/it/`（V13/V14）。
 6. 更新调试地图：组件/CHECK-ID/CASE-ID 行、关键信号与 `// DBG:`、变更记录；与代码锚点双向一致。
 7. 跑 `gate <sys> --stop 4` / `--stop 10`，交 `tb_review`；`tick` 推进。
 

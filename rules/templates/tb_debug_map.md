@@ -52,7 +52,7 @@
 
 ## 6 参考模型与 C 模型
 
-- 算法节点 → refm 函数 → 拍数/valid → 定点/容差 → C 模型 DPI → 校准向量；与 `refm_spec`/`refm_contract` 章节互指。
+- 算法节点 → refm 函数 → 拍数/valid → 定点/容差 → C 模型 DPI；与 `refm_spec`/`refm_contract` 章节互指。
 - 调试入口：refm 期望与 DUT 输出不一致时先看哪、如何复算（`fx`/golden）。
 
 ## 7 寄存器与配置

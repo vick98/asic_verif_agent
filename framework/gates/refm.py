@@ -68,7 +68,9 @@ def scan(root, name, stop, state, base):
             findings.append(finding("VG2", "env_doc/%s_refm_contract.md" % name,
                                     "refm_mode=none 但未引用已入库裁决号"
                                     "（存在且未撤回的 D<阶段>-NNN）"))
-    # VG3：C 模型 manifest + 校准
+    # VG3：C 模型接入契约（方案 §8.3）：本框架只接入既有 C/SV 模型，不编写、
+    # 不校准——manifest 必须给出 API/入口、版本与摘要（缺任一阻断）；校准材料
+    # 属外部交付信息，可登记不要求，本框架不再生产校准记录。
     manifest_path = os.path.join(base, "model_manifest.json")
     if mode == "c_model":
         if not os.path.isfile(manifest_path):
@@ -82,10 +84,12 @@ def scan(root, name, stop, state, base):
                 findings.append(finding("VG3", "model_manifest.json", "manifest 解析失败：%s" % exc))
             if not manifest.get("digest"):
                 findings.append(finding("VG3", "model_manifest.json", "缺 digest"))
-            calib = manifest.get("calibration") or {}
-            if calib.get("status") != "pass":
-                findings.append(finding("VG3", "model_manifest.json", "校准未通过（status=%s）"
-                                        % calib.get("status", "缺")))
+            if not str(manifest.get("version") or "").strip():
+                findings.append(finding("VG3", "model_manifest.json", "缺 version（模型版本与来源）"))
+            if not (str(manifest.get("api") or "").strip()
+                    or str(manifest.get("entry") or "").strip()):
+                findings.append(finding("VG3", "model_manifest.json",
+                                        "缺 api/entry（接入 API 或入口函数签名）"))
     # VG4：scoreboard 三条件
     for word in ("输出", "断言", "超时"):
         if word not in scb:
@@ -99,9 +103,27 @@ def scan(root, name, stop, state, base):
         if "cover" not in assert_spec:
             findings.append(finding("VG5", "env_doc/%s_assert_spec.md" % name,
                                     "断言规格缺 companion cover"))
-    # VG6/独立性与透传：代码层
+    # VG8：CHECK-ID 实现落点（方案 §6.3）：VSPEC 比对节点表里的每个 CHECK-ID
+    # 必须在 env_doc 规格（scb/assert/refm/contract）或平台代码里接住——
+    # V3 只做规格闭合，悬空 CHECK 在 V8 阻断。
     comp_files = [fn for fn in files_under(base, "testbench/%s" % dut)
                   if "/comp/" in fn and fn.endswith((".sv", ".svh", ".v"))]
+    vspec_rel = "vplan_doc/%s_vspec.md" % name
+    vspec_text = read_rel(base, vspec_rel)
+    if vspec_text:
+        check_ids = sorted(set(re.findall(r"CHECK-[A-Za-z0-9_]+-\d{3}", vspec_text)))
+        spec_text = refm + scb + assert_spec + contract
+        for cid in check_ids:
+            landed = cid in spec_text
+            if not landed:
+                for rel_code in comp_files:
+                    if cid in read(os.path.join(base, rel_code)):
+                        landed = True
+                        break
+            if not landed:
+                findings.append(finding("VG8", "env_doc/",
+                                        "VSPEC 比对节点 %s 没有 spec/代码落点（scb/断言/refm/comp 接住）" % cid))
+    # VG6/独立性与透传：代码层
     if not comp_files:
         findings.append(finding("VG1", "testbench/%s/comp/" % dut, "没有组件实现 comp/"))
     for rel in comp_files:

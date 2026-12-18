@@ -8,7 +8,7 @@ import subprocess
 import sys
 import unittest
 
-from framework.tests.util import RepoTest, make_handoff
+from framework.tests.util import RepoTest, doc, make_handoff, write
 
 
 def run(root, *args):
@@ -32,6 +32,19 @@ class GeneratorTest(RepoTest):
             self.assertTrue(os.path.isfile(os.path.join(base, rel)), rel)
         self.assertTrue(os.path.isfile(os.path.join(root, "demo", "debug_doc",
                                                     "demo_tb_debug_map.md")))
+        # 行 4 的独立审查输入：环境架构（端口表 vs 交付包 extracts/ports.json）。
+        write(os.path.join(root, "demo", "env_doc", "demo_env_arch.md"), doc("demo 环境架构", [
+            ("DUT 顶层与层次", "demo：顶层 demo_dut。"),
+            ("环境划分",
+             "| agent | env | 职责 |\n|---|---|---|\n| uvm_agent | uvm_env | 激励与监测 |"),
+            ("接口与连接",
+             "| 名字 | 方向 | 位宽 | 时钟域 | 说明 | 来源 |\n|---|---|---|---|---|---|\n| clk | input | 1 | clk | 时钟 | A001 |"),
+            ("配置与寄存器", "配置经 RAL 下发。"),
+            ("通过准则", "scb 比对 + sva。"),
+            ("时钟复位与超时", "复位 10 cycle；超时 1ms。"),
+            ("覆盖率目标", "line/cond/fsm/tgl/func 见 cov_plan。"),
+            ("回归与签核准则", "全量回归 pass。"),
+        ]))
         proc = run(root, "gate", "demo", "--stop", "4")
         self.assertIn("闸门通过", proc.stdout)
 

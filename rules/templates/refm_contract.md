@@ -2,7 +2,7 @@
 
 > 作者：vick · 邮箱：ykun@yk9811.com
 
-对应章节模型的 `refm_contract`（停点 V7）。产物：`env_doc/{sys}_refm_contract.md`。正文从第 2 章起，章节与顺序以 `framework/templates/chapters.yaml` 的 `refm_contract` 条目为准；规则见 `rules/refm.md`。`refm_mode` 与 oracle 矩阵是本文件的核心，`refm` 闸门按它判 `VG2`/`VG3`。
+对应章节模型的 `refm_contract`（停点 V8）。产物：`env_doc/{sys}_refm_contract.md`。正文从第 2 章起，章节与顺序以 `framework/templates/chapters.yaml` 的 `refm_contract` 条目为准；规则见 `rules/refm.md`。`refm_mode` 与 oracle 矩阵是本文件的核心，`refm` 闸门按它判 `VG2`/`VG3`。**本框架只接入既有 C/SV 模型，不编写、不校准模型算法**（方案 §8.3）。
 
 ## 2 选择模式
 
@@ -52,13 +52,12 @@ import "DPI-C" function int op_mac1_dpi(input int in_data[], output int out_data
 
 写作要点：源码/二进制摘要进运行记录 `scope` 与签核五元组；任一变动即需重跑 V11/V13。
 
-## 7 校准
+## 7 接入运行证据
 
-- 校准向量来源（golden 数据/规格例子）、条数、通过率、差异分布与容差。
-- 校准命令与运行记录号；校准不过不得进 V11/V12。
-- 校准后若模型改动，重新校准并重跑自测/回归。
-
-示例：golden 200 条，200/200 通过；最大差异 1 LSB（容差 2）；校准记录 R0xxx。
+- 接入 sanity 与基础冒烟的运行记录号（R 号）：模型 wrapper/DPI 加载成功、比对通道有真实比对。
+- `model_manifest.json` 的 digest/version/api 齐（`VG3` 缺一阻断）；摘要进运行记录与签核五元组。
+- 模型改动 → 重绑摘要并重跑 V11/V12 及后续证据。
+- 既有校准材料可作外部交付信息在此登记（来源与位置），本框架不生产、不要求校准记录。
 
 ## 8 缺失或部分时的兜底
 

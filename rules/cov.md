@@ -46,7 +46,7 @@ groups:
 | 采样时机 | 输出事务采样；需要输入分布时在 monitor 对输入再采一次；内部状态用 SVA/白盒，只做覆盖不做比对 |
 | 组名/点/交叉 | `cg_<feature>` / `cp_<field>` / `cx_<a>_<b>`，与 `cov_map.yaml`、`// COV-ID:` 锚点一致 |
 | 多实例合并 | `type_option.merge_instances = 1`（多 agent 时）；不依赖厂商 UCIS API |
-| 运行期输出 | `report_phase` 打机器可读行 `COV_GROUP:<group>:<pct>`，组名与 `cov_map.yaml` 完全一致 |
+| 运行期输出 | `report_phase` 打 `COV_GROUP:<group>:<pct>`；每个登记 bin 另打 `COV_BIN <COV-ID> <bin> <hits>`，名称与 `cov_map.yaml` 完全一致，driver 聚合成 `checks.bin_hits` |
 
 ## 代码覆盖与合并
 
@@ -60,14 +60,21 @@ groups:
 
 | 类型 | 例子 | 处置 | 谁做 |
 |------|------|------|------|
-| 用例缺失 | 某功能点的上饱和场景没用例 | 补 sequence/test，回 V10 | `v_env` |
-| 约束缺失 | 某边界值随机不到（权重太低/范围过窄） | 调约束回 V6，补定向用例 | `v_rand`/`v_env` |
+| 用例缺失 | 某功能点的上饱和场景没用例 | 补 sequence/test（基础用例回基础用例目录，增强/定向回相应迭代 IT） | `v_env`/`v_regress` |
+| 约束缺失 | 某边界值随机不到（权重太低/范围过窄） | 调公共约束回 V5（并回 V2 约束清单），补定向用例 | `v_rand`/`v_env` |
 | 平台缺陷 | monitor 背压时漏采、窗口提前关 | 修 monitor/窗口，按 L1 回修 | `v_env`/`v_refm` |
 | RTL 不可达 | 保留编码/不可能分支 | 登记豁免（`COV` + D 号） | 主持者 |
 | 工具伪覆盖 | 复位同步器 tgl 受 X 影响 | 登记豁免（理由 + D 号 + 到期） | 主持者 |
 | 门级特有 | 优化后 tgl 消失 | 门级单独统计，不进 RTL 门槛 | `v_gls` |
 
-闭环：V13 全量回归 → V14 收集/合并 → 未覆盖归因 → 补用例回 V10 / 改约束回 V6 → 重跑 V13/V14。最后一个百分点靠定向/收紧约束，不靠多跑随机。新增用例必须回 vplan/case_plan 登记并进追溯矩阵。
+闭环（每轮迭代）：补充用例规划 → 编写用例和局部约束 → 当前 active 用例集全量回归（`run sim --scenario sys --iteration IT-xxx`）→ 收集并累计合并覆盖率 → 功能/参数/交叉/代码覆盖归因 → 补用例、改约束或登记豁免 → 下一轮（`iteration record/close`）。新增 active 用例后旧全量不再算当前全量（运行记录带 `case_set` 摘要）。最后一个百分点靠定向/收紧约束，不靠多跑随机。新增用例必须回 case catalog/case_plan 登记并进追溯矩阵（生成物重渲染，不改基线指纹）。
+
+## 中间收集与最终准出（coverage_mode）
+
+`coverage` 闸门读停点的 `coverage_mode` 字段，不按停点号分支：
+
+- **collect（中间收集）**：只查数据真实且非空、绑定本轮回归（`based_on_sim`）、输入摘要一致、逐 bin 归因章；**不查阈值**——中间迭代允许覆盖率低于最终阈值。
+- **final（最终准出，V14 收口）**：在 collect 判据之上加——最终收集必须带 `--final` 标志（`CC5`）；代码四项与功能覆盖达阈值或有效豁免（`CC2`/`CC1`/`COV`）；最终 coverage 绑定最终全量回归。
 
 ## 豁免
 
@@ -80,7 +87,8 @@ groups:
 | 停点 | 闸门 | 规则 |
 |------|------|------|
 | V9 | `docs`、`covplan` | CP1 功能点无 bin；CP2 covergroup 未 `TB_COV_EN` 隔离；CP3 目标低于默认且无 D 号；CP4 bin 名与 case plan/cov_map 不一致 |
-| V14 | `coverage` | CC1 功能覆盖未闭合且无归因；CC2 代码四项不达标/记录缺项；CC3 下调无 D 号；CC4 记录未绑定最近全量回归或不新鲜；`COV` 阈值豁免 |
+| V13（coverage_mode=collect） | `coverage` | 只查数据真实、绑定本轮回归、输入新鲜与逐 bin 归因，不按最终阈值判失败 |
+| V14（coverage_mode=final） | `coverage` | CC1 功能覆盖未闭合且无归因；CC2 代码四项不达标/记录缺项；CC4 记录未绑定最终全量回归或不新鲜；CC5 最终收集未带 `--final`；CC6 功能/参数/交叉登记 bin 未命中且无豁免；`COV` 阈值豁免（下调必须 D 号） |
 
 ## 常见错误
 

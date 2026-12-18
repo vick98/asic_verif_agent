@@ -1,7 +1,12 @@
 # 作者：vick
 # 邮箱：ykun@yk9811.com
 
-"""验证签核闸门（SIGN1–SIGN7）。"""
+"""验证签核闸门（SIGN1–SIGN7 + 最终准出）。
+
+verification-flow-rework（方案 §9.3/§11.3）：签核只接受——无开放迭代；全部
+active 用例已纳入最终回归（scope.final 且 case_set 与当前一致）；最终覆盖率
+final 绑定最终回归；未闭合追溯与未豁免缺口照旧阻断。
+"""
 
 import re
 
@@ -11,7 +16,10 @@ from framework.gates.common import (
 )
 from framework.flow import DONE, PENDING, milestone_done_stops
 from framework.state import stop_row
-from framework.engine.runs import file_evidence, latest_full_regression, run_inputs_digest
+from framework.engine.runs import (
+    case_set_digest, file_evidence, is_full_stage, latest_full_regression,
+    run_inputs_digest,
+)
 
 
 def scan(root, name, stop, state, base):
@@ -31,6 +39,12 @@ def scan(root, name, stop, state, base):
         findings.append(finding("SIGN2", rel, "前置停点未定稿：%s" % "、".join("行 %d" % d for d in bad)))
     if state.get("items"):
         findings.append(finding("SIGN3", rel, "存在在途调试事项"))
+    # 开放迭代挡签核（方案 §11.3）：受控迭代必须先闭合（iteration close 留证据）。
+    from framework.engine.iterations import open_iterations
+    open_its = open_iterations(state)
+    if open_its:
+        findings.append(finding("SIGN3", rel, "存在开放迭代 %s：先闭合（iteration close --id …）再签核"
+                                % "、".join(item.get("id", "") for item in open_its)))
     for problem in state.get("problems") or []:
         if problem.get("kind") == "阻断" and problem.get("open", True):
             findings.append(finding("SIGN3", rel, "存在未关闭阻断 %s" % problem.get("id")))
@@ -44,6 +58,16 @@ def scan(root, name, stop, state, base):
             findings.append(finding("SIGN2", rel, "最新系统回归未声明 full_regression"))
         if sim.get("inputs_digest") != run_inputs_digest(root, name, sim):
             findings.append(finding("SIGN2", rel, "全量回归输入已变更，需重跑"))
+        if not (sim.get("scope") or {}).get("final"):
+            findings.append(finding("SIGN2", rel,
+                                    "最终全量回归未带 final 标志（run sim --scenario sys --final 重跑）"))
+        sim_case_set = (sim.get("scope") or {}).get("case_set")
+        if not sim_case_set:
+            findings.append(finding("SIGN2", rel,
+                                    "最终回归未登记 active 用例集摘要（scope.case_set）"))
+        elif sim_case_set != case_set_digest(root, name):
+            findings.append(finding("SIGN2", rel,
+                                    "最终回归的 active 用例集与当前不一致（新增用例后需重跑最终全量）"))
         if checks.get("assert_fail"):
             findings.append(finding("SIGN4", rel, "断言失败未清零：%s" % checks["assert_fail"]))
         versions = checks.get("tool_versions") or {}
@@ -72,6 +96,31 @@ def scan(root, name, stop, state, base):
                 findings.append(finding("SIGN5", rel, "GLS 未通过且报告未引用有效裁决号"
                                         "（存在、未撤回、方向/数值类）"))
         break
+    # 最终覆盖率（方案 §9.3）：最新覆盖率运行必须 final 且绑定最终全量回归；
+    # 逐 bin/阈值准出判据在 V14 的 coverage 闸门（coverage_mode: final），
+    # 这里只把"拿中间收集冒充最终覆盖率"挡在签核外。
+    cov = None
+    for run in reversed(state.get("runs") or []):
+        if run.get("capability") == "coverage":
+            cov = run
+            break
+    final_sim = None
+    for run in reversed(state.get("runs") or []):
+        scope = run.get("scope") or {}
+        if (run.get("capability") == "sim" and scope.get("scenario") == "sys"
+                and not scope.get("tc") and is_full_stage(run) and scope.get("final")):
+            final_sim = run
+            break
+    if cov is None or cov.get("status") != "pass":
+        findings.append(finding("SIGN2", rel, "缺最终覆盖率 pass 运行记录"))
+    elif not (cov.get("scope") or {}).get("final"):
+        findings.append(finding("SIGN2", rel,
+                                "覆盖率运行未带 final 标志（run coverage --final 重跑）"))
+    elif final_sim and (cov.get("scope") or {}).get("based_on_sim") != (final_sim.get("id") or ""):
+        findings.append(finding("SIGN2", rel,
+                                "最终覆盖率依据 %s，最终全量回归 %s，需重跑"
+                                % ((cov.get("scope") or {}).get("based_on_sim") or "（空）",
+                                   (final_sim.get("id") or ""))))
     # SIGN7 豁免
     for waiver in state.get("waivers") or []:
         if not waiver.get("decision"):
@@ -93,12 +142,20 @@ def scan(root, name, stop, state, base):
         if row is None:
             findings.append(finding("SIGN1", matrix_rel, "功能点 %s 未出现在追溯矩阵" % pid))
             continue
+        case_at = column(headers, "用例", "测试要点") if headers else -1
+        if case_at >= 0 and not cell(row, case_at):
+            findings.append(finding("SIGN1", matrix_rel,
+                                    "功能点 %s 没有用例（最终口径：基础 + 迭代都要有）" % pid))
         status = cell(row, status_at)
         if "豁免" in status:
             if not cited_directional(" ".join(row), state):
                 findings.append(finding("SIGN1", matrix_rel, "功能点 %s 豁免未引用有效方向/数值裁决" % pid))
         elif "闭合" not in status or "缺口" in status:
             findings.append(finding("SIGN1", matrix_rel, "功能点 %s 未闭合（状态：%s）" % (pid, status or "空")))
+    # 最终用例闭合：全量 VC1（每个功能点有用例）+ 高风险三视角 VC6（方案 §2.2：
+    # 这两条是最终准出判据，不在 V3 挡 backlog）。
+    from framework.gates.vplan import final_case_findings
+    findings.extend(final_case_findings(base, name, state))
     # SIGN6 记录引用
     text = read_rel(base, rel)
     if text and not re.search(r"R\d{3,}", text):

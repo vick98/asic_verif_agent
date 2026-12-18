@@ -2,11 +2,13 @@
 
 > 作者：vick · 邮箱：ykun@yk9811.com
 
-`v_plan` 在停点 V1–V3 把开发侧交付包转成三份可执行、可追溯、可机械检查的规划：`vplan_doc/{sys}_vplan.md`（做什么、为什么、拿什么判）、`vplan_doc/{sys}_case_plan.md`（谁验、怎么验、什么种子）、`vplan_doc/{sys}_trace_matrix.md`（功能点→用例→覆盖 bin→最近结果）。规划是后续平台、约束、覆盖率、回归的唯一上游；规划漏一条，后面所有证据都不闭合。章节与表列见 `framework/templates/chapters.yaml`，模板见 `rules/templates/vplan.md`、`case_plan.md`、`trace_matrix.md`。
+`v_plan` 在停点 V1–V3 把开发侧交付包转成可执行、可追溯、可机械检查的规划基线：`vplan_doc/{sys}_input_review.md`（V1：输入包验收与输入追溯，六类输入齐备或明确缺失）、`vplan_doc/{sys}_vplan.md`（V2：功能/寄存器/接口清单 + **算法/硬件约束清单前移**）、`vplan_doc/{sys}_vspec.md`（V3：配置流程 CFG、驱动流程 FLOW、比对节点 CHECK 三类结构化规格）、`vplan_doc/{sys}_case_plan.md` + `vplan_doc/{sys}_case_catalog_base.yaml`（V3：用例规划与**基础用例目录基线**）、`vplan_doc/{sys}_trace_matrix.md`（追溯矩阵，生成物）。规划是后续平台、约束、覆盖率、回归的唯一上游；规划漏一条，后面所有证据都不闭合。章节与表列见 `framework/templates/chapters.yaml`，模板见 `rules/templates/`。
 
 ## 输入与追溯锚点
 
 V1 读交付包 `docs/` 与 `extracts/`：`info_input/`（输入要点 A001…）、`flow_doc/`（算法/处理流程、节点表、定点）、`plan_doc/`（模块划分/类型）、`spec_doc/`（子系统端口/寄存器）、模块规格书（逻辑块、测试要点）。只引用"包 id + 路径 + 章节/编号"，不复制正文。
+
+**六类输入齐备或明确缺失**（方案 §6.1，`HD3`）：算法文档、寄存器资料、接口资料、子系统流程、方案、详设——六类是 doc/code 替代组，组内任一 kind 命中即齐备；缺的类必须在交付包 `MANIFEST.yaml` 的 `known_gaps` 按组名显式登记，缺失项在 `input_review.md` 写明影响与补交口径。
 
 - 输入要点编号沿用开发侧 `A001…`；功能点用 `VP-<MOD>-NNN`；用例用 `CASE-<MOD>-NNN`；覆盖 bin 用 `cg_<feature>.<cp|x>_<name>`。三级锚点在追溯矩阵逐级串起来。
 - **强约束输入全追溯（TR1）**：交付包里判为强约束的输入要点，必须在功能点清单的"来源"列出现；没有对应功能点的，在 vplan 的"验证范围与不验证范围"章给出理由与责任方，不得静默漏项。
@@ -37,7 +39,7 @@ V1 读交付包 `docs/` 与 `extracts/`：`info_input/`（输入要点 A001…�
 
 - 一功能点一行；一个功能点需要多个 checker 时在"通过准则"列并列（如 `scb:CK-003; sva:a_data_stable`）。
 - 功能点粒度以"能被一个或一组用例判定"为准，不按信号/代码行拆；同一场景的边界与异常归到同一功能点的不同用例。
-- 每条功能点至少一种通过准则；`refm_mode=none` 时每行仍要有兜底 oracle（golden/sva），否则不得进入 V7。
+- 每条功能点至少一种通过准则；`refm_mode=none` 时每行仍要有兜底 oracle（golden/sva），否则不得进入 V8。
 
 ### 风险与验证引擎
 
@@ -51,6 +53,20 @@ V1 读交付包 `docs/` 与 `extracts/`：`info_input/`（输入要点 A001…�
 - 从 `extracts/trace_anchors.json` 与交付包模块规格书测试要点出发，逐条说明"输入要点/测试要点 → 功能点"的映射；未映射的逐条给理由。
 - 追溯是双向的：vplan 里每个 VP 要能回到至少一个输入来源；交付包强约束/测试要点要能指向 VP。断链在 V3 的 `TR2` 闸门阻断。
 
+## 约束清单前移（V2，方案 §6.2）
+
+公共约束的事实源在 VPLAN：**算法约束（AC 清单）** `AC-ID | R-ID | 参数 | 合法取值/范围 | 默认 | 交叉约束 | 非法组合 | 关联功能点 | 覆盖 bin`（每行带公共 R-ID，`VP6`）；**硬件约束（HC 清单）** `HC-ID | 前置条件 | 门控/开关 | 配置顺序 | 允许时点 | 等待条件 | 异常与复位`（`VP7`）；寄存器/接口清单与交付包 extracts 逐名对账（`VP2`）。随机约束确认走 `constraint_confirm` 点选入库（`VR7`，见 `rules/rand.md`）。
+
+## VSPEC 三类规格（V3，方案 §6.3）
+
+`vplan_doc/{sys}_vspec.md` 至少三张 ID 表（`VS1`）：**配置流程**（CFG-ID + 关联 HC-ID、有序步骤、前置条件、等待/超时）、**DUT 工作与驱动流程**（FLOW-ID、状态、事件顺序、驱动/采样时点）、**比对节点**（CHECK-ID + 功能点 + 期望来源 + 采样事件/容差/配对键；允许登记不比对节点及理由）。CHECK-ID 是 V7/V8 实现与用例基线的对账键，悬空 CHECK-ID（规格与平台代码都没有落点）由 `VS2` 阻断。
+
+## 基础用例目录与 backlog（V3，方案 §7）
+
+- 用例分**层级**：`basic`（基础集，V3 冻结基线）/ `advanced` / `enhanced` / `directed`（迭代 backlog）；层级与激励方式（directed/semi_random/random/replay）分开写，不混一列。
+- 机器源 `vplan_doc/{sys}_case_catalog_base.yaml`（`cases:` 列表，每条带 `case/tier`）；case_plan 表可带 层级 列，缺列按 basic 计（迁移期回退）。
+- **VSPEC 只强制基础集完整**：每个功能点至少一条 basic 用例（`VC1` 按 basic 对账）；进阶/增强/定向用例允许只登记 backlog，不阻断 V3/MV1。后续迭代用例进 `case_iterations/IT-*.yaml` 与 `testbench/{dut}/tc/it/`，不回改基线文件。
+
 ## 用例规划的写法
 
 用例规划是"功能点 → 用例 → 覆盖 bin"的落地表，表列固定为 `CASE-ID | 功能点 | 场景 | 类型 | 配置 | 约束 ID | 判据 | 覆盖 bin | 优先级 | 种子策略 | 状态`。
@@ -63,36 +79,37 @@ V1 读交付包 `docs/` 与 `extracts/`：`info_input/`（输入要点 A001…�
 - **风险与视角联动**：功能点清单里 `风险=高` 的功能点，用例计划必须再有一条"压力/长随机"视角用例——在"场景"列标注 `压力/stress/长随机`（类型取 `random`=长随机或 `directed`=压力，如连续 10 万次运算、长种子随机回归），`VC6` 据此机械核对；豁免须带 D 号。`VC5` 的边界/异常口径不变，两条各自独立阻断。
 - **规格引用一致**：vplan 与追溯矩阵里引用的端口/寄存器名必须与交付包 `extracts/ports.json`、`registers.json` 一致——引用交付包不存在的名字、或漏引交付包已有的名字，在 `VP5` 阻断。
 - **CSR 标准族闭环**：交付包寄存器表（`extracts/registers.json`）非空时，用例计划必须登记 CSR 标准族用例行——推荐写法：`类型=directed` + 场景列含 `CSR`（如"CSR 标准族寄存器检查（hw_reset/rw/bit_bash/aliasing）"）+ 判据列含 `uvm_tb_csr_rw_seq` 等标准序列类名，`VC7` 据此机械核对；缺失记阻断，豁免须带 D 号。骨架由 `ral-gen --emit-csr-tests` 产出（生成物，见 `rules/ral.md`），CASE-ID/进回归清单由角色回填；寄存器表为空或未导入包不判。
-- **状态**列由执行回填：`未开始/进行中/通过/失败/豁免`；不手改历史状态。
+- **状态**列是规划态（`未开始/进行中/通过/失败/豁免`）；**执行结果（PASS/FAIL、最近运行 R 号）不回写计划基线文件**——由运行记录与生成的追溯矩阵派生（方案 §2.3）。
 
 ## 追溯矩阵
 
 `vplan_doc/{sys}_trace_matrix.md` 是生成物（标「生成物，请勿手改」+ 重生成命令），行=功能点，列固定为 `功能点 | 来源 | 用例 | 覆盖 bin | 最近结果 | 状态 | 断点`。
 
 - `最近结果`只取最近一次**全量回归**（`scenario=sys`、不带 `--tc` 过滤）的逐用例结果，不拿单次 pass 或冒烟结果冒充。
-- `状态`只允许：`闭合`、`豁免（D 号）`、`缺口`；`缺口`必须在 `断点` 列写原因与下一步（补用例回 V10、补约束回 V6、覆盖率归因回 V14）。
+- `状态`只允许：`闭合`、`豁免（D 号）`、`缺口`；`缺口`必须在 `断点` 列写原因与下一步（补基础用例回基础用例目录、补迭代用例回相应 IT、补约束回 V5 公共约束、覆盖率归因回 V14）。
 - 人工只改源头（`case_plan` 与 `cov_map.yaml`）；矩阵重生成后核对断点数是否下降。
 
 ## 与交付包文档的映射
 
 | 交付包内容 | 主要消费停点 | 规划里的落点 |
 |------------|--------------|--------------|
-| `docs/info_input/`、`extracts/trace_anchors` | V1 | 输入追溯、来源列、A 编号 |
-| `docs/flow_doc/`（节点表/定点）、模块规格书逻辑块 | V1、V2、V7 | 功能点、风险、refm 口径 |
+| `docs/info_input/`、`extracts/trace_anchors` | V1、V2 | 输入验收/追溯、来源列、A 编号 |
+| `docs/flow_doc/`（节点表/定点）、模块规格书逻辑块 | V1、V2、V3、V8 | 功能点、风险、VSPEC 流程、refm 口径 |
 | `docs/plan_doc/`（模块划分/类型） | V1、V2 | 模块列、DUT 层次 |
-| `docs/spec_doc/`（端口/寄存器） | V2、V8 | 环境接口、配置轴、RAL 表 |
+| `docs/spec_doc/`（端口/寄存器） | V1、V2、V6 | 寄存器/接口清单、VSPEC、RAL 表 |
 | 模块规格书测试要点 | V1、V3、V10 | 功能点来源、CASE-ID、testpoint 锚点 |
-| `extracts/ports.json`、`registers.json` | V2、V8 | 端口表/寄存器表核对 |
-| `golden/`、`model/`（若随包） | V7、V11 | 通过准则、oracle 矩阵 |
+| `extracts/ports.json`、`registers.json` | V2、V6 | 接口清单/寄存器清单逐名对账 |
+| `golden/`、`model/`（若随包） | V8、V11 | 通过准则、oracle 矩阵（只接入不校准） |
 
 ## 闸门
 
 | 停点 | 闸门 | 规则组 |
 |------|------|--------|
-| V1 | `handoff`、`docs`、`vplan` | HD1–HD7（HD7 为 CHECKSUMS 校验）、S1–S8、VP1–VP5、TR1 |
-| V3 | `docs`、`vplan`、`trace` | S1–S8、VC1–VC7、VP5、TR2 |
+| V1 | `handoff`、`docs` | HD1–HD7（HD7 为 CHECKSUMS 校验；HD3 六类输入组/known_gaps）、S1–S8 |
+| V2 | `docs`、`vplan` | S1–S8、VP1–VP7、VR7、TR1 |
+| V3 | `docs`、`vplan`、`vspec`、`trace` | S1–S8、VC1（按 basic）–VC4、VC7、VP5、VS1/VS3、TR2 |
 
-VP1 功能点 ID/来源/格式；VP2 强约束输入无追溯；VP3 功能点无通过准则；VP4 范围外未显式列；VP5 vplan/追溯矩阵引用的端口/寄存器名与交付包 extracts（`ports.json`、`registers.json`）不一致（引用不存在或漏引，生成物头部行不参与）；VC1 功能点无用例行；VC2 用例行必填列缺失；VC3 随机行引用未登记约束；VC4 用例类型/判据非法；VC5 边界/异常缺项且无豁免；VC6 高风险功能点缺"压力/长随机"视角；VC7 寄存器表非空时用例计划缺 CSR 标准族用例行；S8 必填章节存在且非占位（正文 TODO/TBD/待补/待填 或表格无数据行）；TR2 功能点→用例→覆盖 bin 断链。规则只描述语义，机械判据以闸门实现为准。
+VP1 功能点 ID/来源/格式；VP2 清单对账（寄存器/接口清单与 extracts 逐名）；VP3 功能点无通过准则；VP4 范围外未显式列；VP5 vplan/追溯矩阵引用的端口/寄存器名与 extracts 不一致（引用不存在或漏引）；VP6 算法约束清单缺 AC-ID/R-ID；VP7 硬件约束清单缺 HC-ID；VR7 缺 constraint_confirm 确认记录；VC1 功能点无基础（basic）用例；VC2 用例行必填列缺失；VC3 随机行引用未登记约束；VC4 用例类型/判据非法；VC7 寄存器表非空时缺 CSR 标准族用例行；VS1 VSPEC 三表缺失；VS3 规格引用闭合（CFG→HC、FLOW→CFG/HC、CHECK→VP、case→CHECK）；S8 必填章节存在且非占位；TR2 追溯矩阵缺口无断点说明。**VC6 高风险三视角与全量 VC1 是最终准出判据（V16/signoff 核，`final_case_findings`），不在 V3 挡 backlog**。规则只描述语义，机械判据以闸门实现为准。
 
 ## 常见错误
 

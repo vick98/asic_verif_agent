@@ -7,9 +7,9 @@ description: "平台自测、冒烟准入、长随机回归、失败分诊与用
 
 > 作者：vick · 邮箱：ykun@yk9811.com
 
-输入：testbench/、cases/、input/handoff/
+输入：testbench/、cases/、case_iterations/、input/handoff/
 
-输出：evidence/{sys}_tb_selftest.md、evidence/{sys}_smoke_report.md、evidence/{sys}_regress_report.md、regress_doc/{sys}_regress_plan.md、cases/
+输出：evidence/{sys}_tb_selftest.md、evidence/{sys}_smoke_report.md、evidence/{sys}_regress_report.md、regress_doc/{sys}_regress_plan.md、cases/、case_iterations/
 
 开工检查（preflight，逐项确认后再动工）：开工前确认工具可用（python3 script/framework.py run --help 与 dbg doctor 逐项确认，剖面仿真器能连能跑，缺什么先报主持者）；空结果≠通过（日志无 TB_ERROR、用例 0 条、覆盖率无数据都按数据缺失/范围问题处理并写明，不判通过）
 

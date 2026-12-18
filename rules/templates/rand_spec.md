@@ -2,7 +2,7 @@
 
 > 作者：vick · 邮箱：ykun@yk9811.com
 
-对应章节模型的 `rand_spec`（停点 V6）。产物：`vplan_doc/{sys}_rand_spec.md`，代码在 `testbench/{dut}/rand/`。正文从第 2 章起，章节与顺序以 `framework/templates/chapters.yaml` 的 `rand_spec` 条目为准；写法细则见 `rules/rand.md`，交付前自检见 `rules/roles/v_rand.md`。
+对应章节模型的 `rand_spec`（停点 V5）。产物：`vplan_doc/{sys}_rand_spec.md`，代码在 `testbench/{dut}/rand/`。正文从第 2 章起，章节与顺序以 `framework/templates/chapters.yaml` 的 `rand_spec` 条目为准；写法细则见 `rules/rand.md`，交付前自检见 `rules/roles/v_rand.md`。
 
 ## 2 实现结构
 

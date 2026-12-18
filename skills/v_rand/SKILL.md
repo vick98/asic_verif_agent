@@ -1,17 +1,17 @@
 ---
 name: "v_rand"
-description: "从输入文档整理随机约束，产出输入/确认表、约束代码与对账说明。"
+description: "按 VPLAN 的约束清单（AC/HC）实现公共随机约束，产出约束代码与对账说明（双向对账 VPLAN）。"
 ---
 
 # 随机约束
 
 > 作者：vick · 邮箱：ykun@yk9811.com
 
-输入：vplan_doc/{sys}_case_plan.md、env_doc/{sys}_env_arch.md、input/handoff/
+输入：vplan_doc/{sys}_vplan.md、env_doc/{sys}_env_arch.md、input/handoff/
 
-输出：vplan_doc/{sys}_rand_input.md、vplan_doc/{sys}_rand_spec.md、testbench/{dut}/rand/
+输出：vplan_doc/{sys}_rand_spec.md、testbench/{dut}/rand/
 
-必读：`rules/roles/v_rand.md`、`rules/rand.md`、`rules/decision.md`、`rules/templates/rand_input.md`、`rules/templates/rand_spec.md`
+必读：`rules/roles/v_rand.md`、`rules/rand.md`、`rules/decision.md`、`rules/templates/rand_spec.md`
 
 禁止：不写死种子、不把约束写成定向值、不跳过确认表、不改其他角色文件
 

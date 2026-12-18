@@ -104,6 +104,20 @@ def product_path(stop, sys_name):
     return stop["product"].replace("{sys}", sys_name)
 
 
+def digest_scopes():
+    """模型 digest_scopes: 段（scoped digest 的唯一事实源），键 → 定义。"""
+    return dict(load().get("digest_scopes") or {})
+
+
+def stop_digest_scope(sid):
+    """停点的 digest_scope 键（未声明返回空串）；键必须存在于 digest_scopes:，
+    由 runtime 在取定义时把关（缺定义报错，不静默退回全量指纹）。"""
+    stop = load()["by_id"].get(int(sid))
+    if stop is None:
+        raise KeyError("没有停点 %s" % sid)
+    return str(stop.get("digest_scope") or "")
+
+
 def milestones():
     return list(load().get("milestones") or [])
 

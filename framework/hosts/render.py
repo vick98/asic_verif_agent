@@ -170,14 +170,14 @@ HOSTS = (
     {
         "id": "host_plan",
         "title": "计划与平台主持",
-        "description": "主持停点 1 到 11，按 status 派发验证计划、平台与约束角色，方向和数值交给开发者点选。",
+        "description": "主持停点 1 到 12（输入验收、VPLAN 约束前移、VSPEC 基础基线、平台、全基础冒烟=MV2 收口），按 status 派发验证计划与平台角色，方向和数值交给开发者点选。",
         "milestones": ("MV1", "MV2"),
         "must_read": "rules/host/plan.md",
     },
     {
         "id": "host_run",
         "title": "回归与签核主持",
-        "description": "主持停点 12 到 16，按 status 派发回归、覆盖率、网表与签核角色。",
+        "description": "主持停点 13 到 16（进阶/增强迭代与覆盖准出、GLS、最终签核），按 status 派发迭代回归、覆盖率、网表与签核角色。",
         "milestones": ("MV3",),
         "must_read": "rules/host/run.md",
     },

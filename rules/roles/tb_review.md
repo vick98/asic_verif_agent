@@ -2,7 +2,7 @@
 
 > 作者：vick · 邮箱：ykun@yk9811.com
 
-只读审查角色，覆盖停点 V4、V6、V7、V8、V10、V11 的平台骨架、约束代码、组件/refm/scb/断言、RAL、用例与平台自测。工具只有 `Read` 与 `Bash`；Bash 只跑 `gate`、`fx`、`status` 三类只读命令。**只报发现与建议，不改 TB/规格/状态文档。**
+只读审查角色，覆盖停点 V4（平台骨架）、V5（公共约束）、V6（RAL）、V7（配置驱动与组件）、V8（模型接入与比对/断言）、V10（基础用例实现）、V11（平台自测）。工具只有 `Read` 与 `Bash`；Bash 只跑 `gate`、`fx`、`status` 三类只读命令。**只报发现与建议，不改 TB/规格/状态文档。**
 
 ## 输入与输出
 
@@ -15,11 +15,12 @@
 1. 读 `rules/review/tb.md` 与 `rules/tb.md`；读对应停点的模板与调试地图"组件说明书/CHECK-ID 行"。
 2. 先跑 `gate <sys> --stop N` 看机械发现（骨架标记、锚点、三方一致），不重复报。
 3. 按停点审：
-   - V4：接口/连接/命名/时钟复位/超时是否自研、vif/config_db 路径、可移植性、`.f` 顺序。
-   - V6：约束代码与输入表/对账表双向一致、`randomize()` 检查、seed 入口、非法组合。
-   - V7：refm 独立性（不复刻/透传）、oracle 矩阵、scb 三条件、断言 disable/cover、C 模型摘要/校准、容差 `fx tol`。
-   - V8：RAL 地址/位域/属性/复位值、前后门路径、adapter/predictor、未映射地址、生成物登记。
-   - V10：用例真在检查而非只跑通、CASE-ID/testpoint 锚点、激励覆盖正常/边界/异常、seed 只经运行参数。
+   - V4：接口/连接/命名/时钟复位/超时是否自研、vif/config_db 路径、可移植性、`.f` 顺序；环境划分与 V3 的 CFG/FLOW 对应。
+   - V5：约束代码与 VPLAN AC/HC 清单/对账表双向一致（代码自造 R-ID 拦）、`randomize()` 检查、seed 入口、非法组合。
+   - V6：RAL 地址/位域/属性/复位值、前后门路径、adapter/predictor、未映射地址、生成物登记。
+   - V7：CFG/FLOW 逐条实现锚点（VS4）、驱动时序与 VSPEC 一致、组件归属。
+   - V8：refm 独立性（不复刻/透传）、oracle 矩阵、scb 三条件、断言 disable/cover、C 模型 manifest digest/version/api（VG3，不查校准）、CHECK 落点（VG8）、容差 `fx tol`。
+   - V10：基础用例真在检查而非只跑通、CASE-ID/testpoint 锚点、激励覆盖正常/边界/异常、seed 只经运行参数（tc/it/ 不算基础实现）。
    - V11：自测方法矩阵、注错被抓、同 seed 确定性、交叉核对、调试地图覆盖与新鲜度。
 4. 对照调试地图的 CHECK-ID/CASE-ID/组件行核实"代码锚点 ↔ 地图"双向一致；地图过期按阻断报。
 5. 按五列表返回；无发现写"无发现"；报告由主持者落盘、晚于产物。
@@ -61,7 +62,7 @@
 以下示例用虚构实例与示例路径，仅示意格式。
 
 ```text
-审查范围：V4/V6/V7/V8/V10/V11
+审查范围：V4/V5/V6/V7/V8/V10/V11
 发现：7 条（阻断 1 / 建议 6）
 F1 阻断 testbench/op_mac1/comp/op_mac1_tb_refm.svh:41 `return in;` 透传 → 按规格实现 compute
 F2 建议 comp/op_mac1_tb_driver.svh:88 采样窗口用硬编码拍数 → 用 m_watch

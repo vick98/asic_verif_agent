@@ -2,7 +2,7 @@
 
 > 作者：vick · 邮箱：ykun@yk9811.com
 
-停点 V8 的规则：从交付包寄存器表生成 RAL，嵌入平台，接好 adapter/predictor 与前门/后门。产物：`env_doc/{sys}_ral_spec.md`、`regmodel/{sys}_ral_pkg.sv`（生成物）+ RAL 生成器登记。模板见 `rules/templates/ral_spec.md`。寄存器表以交付包 `extracts/registers.json` 与规格书寄存器章为唯一源，**验证侧不自行改地址/位域/属性/复位值**；发现不一致走 V2D 反馈包或裁决。
+停点 V6（寄存器模型生成与嵌入）的规则：从交付包寄存器表（即 VPLAN 寄存器清单的机器源）生成 RAL，嵌入平台，接好 adapter/predictor 与前门/后门。产物：`env_doc/{sys}_ral_spec.md`、`regmodel/{sys}_ral_pkg.sv`（生成物）+ RAL 生成器登记。模板见 `rules/templates/ral_spec.md`。寄存器表以交付包 `extracts/registers.json` 与规格书寄存器章为唯一源，**验证侧不自行改地址/位域/属性/复位值**；发现不一致走 V2D 反馈包或裁决。
 
 ## 地址映射与寄存器清单
 
@@ -44,12 +44,12 @@
 ## 生成物与来源
 
 - `regmodel/{sys}_ral_pkg.sv` 是**生成物**：头部标「生成物，请勿手改」+ 生成命令（含输入寄存器表路径与生成器版本）；生成器（`tools/gen_ral.py` 或引擎提供）与产物同批登记。
-- 改寄存器表 → 重生成 RAL → 指纹变化 → V8 退回并级联；不手改生成物。
+- 改寄存器表 → 重生成 RAL → 指纹变化 → V6 退回并级联；不手改生成物。
 - `ral_spec` 写"生成物与来源"章：源表路径、生成时间、生成器版本、人工补充部分（如有）在哪、为什么不能生成。
 
 ## 闸门
 
-V8：`ral`（RAL1–RAL6）。
+V6：`ral`（RAL1–RAL6）。
 
 | 规则 | 内容 |
 |------|------|

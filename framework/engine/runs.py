@@ -110,6 +110,55 @@ def _digest_extra_file(digest, path):
         digest.update(fh.read())
 
 
+def case_set_digest(root, name, include_it=True):
+    """当前 active 用例集摘要：用例文件 + 用例元数据（方案 §9.2）。
+
+    - testbench/<dut>/tc/（include_it 时含迭代增量 tc/it/）；
+    - 基础用例目录 vplan_doc/{sys}_case_catalog_base.yaml（参数矩阵/约束元数据
+      变了，旧运行证据同样失效——用例不只是 .sv 文件）；
+    - include_it 时再并入 case_iterations/ 的迭代元数据。
+
+    运行记录带 scope.case_set；闸门把当前值与记录值比对——新增 active 用例或
+    改用例元数据后，旧的 full regression 不再被视为当前全量。冒烟
+    （scenario=smoke）只对基础用例集算摘要（include_it=False）。
+    """
+    import hashlib
+    from framework.engine.runtime import _dut_name
+    base = sys_dir(root, name)
+    rel = "testbench/%s/tc" % _dut_name(root, name)
+    path = os.path.join(base, rel)
+    if not os.path.isdir(path):
+        return ""
+    digest = hashlib.sha256()
+
+    def _hash_file(full):
+        digest.update(os.path.relpath(full, base).replace(os.sep, "/").encode())
+        with open(full, "rb") as fh:
+            digest.update(fh.read())
+
+    for dirpath, dirnames, files in os.walk(path):
+        dirnames[:] = sorted(d for d in dirnames
+                             if d != "__pycache__" and (include_it or d != "it"))
+        for fn in sorted(files):
+            full = os.path.join(dirpath, fn)
+            if os.path.isfile(full):
+                _hash_file(full)
+    catalog = os.path.join(base, "vplan_doc",
+                           "%s_case_catalog_base.yaml" % name)
+    if os.path.isfile(catalog):
+        _hash_file(catalog)
+    if include_it:
+        it_meta = os.path.join(base, "case_iterations")
+        if os.path.isdir(it_meta):
+            for dirpath, dirnames, files in os.walk(it_meta):
+                dirnames[:] = sorted(d for d in dirnames if d != "__pycache__")
+                for fn in sorted(files):
+                    full = os.path.join(dirpath, fn)
+                    if os.path.isfile(full):
+                        _hash_file(full)
+    return digest.hexdigest()[:16]
+
+
 def inputs_digest(root, name, extra_paths=None, scenario="", module="", capability="",
                   netlist=""):
     """运行输入摘要：按 CAPABILITY_INPUTS 的目录集 + 附加路径 + 网表。"""
@@ -326,6 +375,12 @@ def record_run(root, name, result):
         capability = result.get("capability") or ""
         if capability == "coverage" and not scope.get("based_on_sim"):
             scope["based_on_sim"] = _coverage_basis(state, scope)
+        if capability in ("sim", "coverage"):
+            # active 用例集摘要（方案 §9.2）：记录时算一份，闸门按当前值比对。
+            # 冒烟只对基础用例集算（进阶增量不使基础冒烟证据失效）；coverage
+            # 记录同样登记（最终覆盖率必须与最终回归同一 active 集）。
+            scope.setdefault("case_set", case_set_digest(
+                root, name, include_it=(scope.get("scenario") or "sys") != "smoke"))
         status = result.get("status") or "error"
         summary = result.get("summary", "")
         digest = result.get("inputs_digest") or inputs_digest(

@@ -368,6 +368,9 @@ def _request_from_args(args):
         "sdf": getattr(args, "sdf", "") or "",
         # 轻运行档：缺省空串=full，行为不变；只对 sim 生效（run_other 忽略）。
         "stage": getattr(args, "stage", "") or "",
+        # 迭代口径：本轮回归/收集绑定的迭代号与最终标志（sim/coverage）。
+        "iteration": getattr(args, "iteration", "") or "",
+        "final": bool(getattr(args, "final", False)),
         "no_junit": bool(getattr(args, "no_junit", False)),
     }
 
@@ -552,6 +555,10 @@ def cmd_new_doc(args):
     from framework.flow import load, product_path
     from framework.gates.docs import PLACEHOLDER_TEXT, expected_chapters
     from framework.paths import project_root
+    from framework.state import SYS_NAME_RE
+    if not SYS_NAME_RE.match(args.sys):
+        print("子系统名非法：%r" % args.sys, file=sys.stderr)
+        return 1
     kind_line = "模块类型：group\n\n" if args.kind == "group" else ""
     if args.kind == "leaf":
         kind_line = "模块类型：leaf\n\n"
@@ -564,7 +571,12 @@ def cmd_new_doc(args):
     name = (args.name or "").strip()
     if name.endswith(".md"):
         name = name[:-3]
-    if name and not name.startswith(args.sys + "_"):
+    if "/" in name:
+        # 允许 --name 带子目录（如 env_doc/demo_env_arch）：目录产物停点
+        # （product 以 / 结尾）没有单一的产物文件名，用实例相对路径直接定位。
+        rel = name + ".md"
+        name = ""
+    elif name and not name.startswith(args.sys + "_"):
         name = "%s_%s" % (args.sys, name)
     if rel.endswith("/"):
         folder = rel[:-1]
@@ -586,7 +598,13 @@ def cmd_new_doc(args):
         lines.append("")
     for index, name in enumerate(chapters, 2):
         lines.extend(["## %d. %s" % (index, name), "", PLACEHOLDER_TEXT, ""])
-    path = os.path.join(project_root(), args.sys, rel)
+    # 最终写入必须留在当前实例内。realpath 同时处理 `..`、绝对路径和
+    # 实例内软链越界；commonpath 不能只检查字符串前缀。
+    sys_root = os.path.realpath(os.path.join(project_root(), args.sys))
+    path = os.path.realpath(os.path.join(sys_root, rel))
+    if os.path.commonpath([sys_root, path]) != sys_root:
+        print("产物路径越出验证实例：%s" % rel, file=sys.stderr)
+        return 1
     # 不许无提示覆盖已写好的产物。已有实质内容（非空白）时拒绝，
     # 除非 --force；--force 先把原文件备份到
     # <sys>/.new_doc_backups/<文件名>.<时间戳>.bak，再写新模板。
@@ -625,6 +643,46 @@ def cmd_hosts(_args):
     paths = render()
     print("已写入 %s" % ", ".join(paths))
     return 0
+
+
+def cmd_iteration(args):
+    """迭代台账（方案 §9.1/§11.2）：open / record / close / list。"""
+    from framework.engine import iterations
+    from framework.state import state_read, root_of as _root_of
+    root = _root_of()
+    if args.action == "list":
+        state = state_read(root, args.sys)
+        rows = state.get("iterations") or []
+        if not rows:
+            print("（无迭代）")
+        for item in rows:
+            print("%s %s 状态=%s 回归=%s 覆盖率=%s 用例=%s%s" % (
+                item.get("id"), item.get("tier"), item.get("status"),
+                item.get("regression") or "—", item.get("coverage") or "—",
+                "、".join(item.get("cases") or []) or "—",
+                ("；" + item.get("closed_evidence")) if item.get("closed_evidence") else ""))
+        for line in iterations.next_steps(state):
+            print(line)
+        return 0
+    cases = [c for c in (getattr(args, "cases", "") or "").split(",") if c.strip()]
+    if args.action == "open":
+        it = iterations.iteration_open(root, args.sys, args.tier, args.trigger,
+                                       cases, note=args.note)
+        print(it)
+        return 0
+    if args.action == "record":
+        hits = [h for h in (args.hits or "").split(",") if h.strip()]
+        gaps = [g for g in (args.gaps or "").split(",") if g.strip()]
+        iterations.iteration_record(root, args.sys, args.id, regression=args.regression,
+                                    coverage=args.coverage, hits=hits, gaps=gaps)
+        print(args.id)
+        return 0
+    if args.action == "close":
+        iterations.iteration_close(root, args.sys, args.id, args.evidence)
+        print(args.id)
+        return 0
+    print("iteration 动作须为 open/record/close/list", file=sys.stderr)
+    return 1
 
 
 
@@ -1592,6 +1650,11 @@ def build_parser():
     p.add_argument("--timeout-us", default="")
     p.add_argument("--define", action="append", default=[],
                    help="编译宏透传（可重复）：标识符或 标识符=值；值不含空白与 shell 元字符")
+    p.add_argument("--iteration", default="",
+                   help="sim 迭代口径（方案 §9.2）：本轮回归绑定的迭代号（IT-NNN），"
+                        "进 scope.iteration 供 V13/V14 闸门与签核对账")
+    p.add_argument("--final", action="store_true",
+                   help="标记最终全量回归/最终覆盖率收集（签核只认 final 证据）")
     p.add_argument("--no-sync", action="store_true")
     p.add_argument("--no-record", action="store_true")
     p.add_argument("--top", default="")
@@ -1658,6 +1721,21 @@ def build_parser():
     p.add_argument("--kind", default="", choices=("", "leaf", "group"))
     p.add_argument("--force", action="store_true",
                    help="目标已有内容时覆盖，覆盖前先备份原文件")
+    p = sub.add_parser("iteration",
+                       help="迭代台账（方案 §9）：open 开轮 / record 登记回归与覆盖 / close 闭合 / list")
+    p.add_argument("sys")
+    p.add_argument("action", choices=("open", "record", "close", "list"))
+    p.add_argument("--tier", default="", choices=("", "advanced", "enhanced", "directed"),
+                   help="open 必填：迭代层级（进阶/增强/定向）")
+    p.add_argument("--trigger", default="", help="open：触发来源（问题/缺陷/覆盖洞/计划）")
+    p.add_argument("--cases", default="", help="open：新增/修改的 CASE-ID，逗号分隔")
+    p.add_argument("--note", default="", help="open：备注")
+    p.add_argument("--id", default="", help="record/close 用：迭代号 IT-NNN")
+    p.add_argument("--regression", default="", help="record：本轮回归 R 号")
+    p.add_argument("--coverage", default="", help="record：本轮覆盖率 R 号")
+    p.add_argument("--hits", default="", help="record：新增有效命中，逗号分隔")
+    p.add_argument("--gaps", default="", help="record：剩余覆盖洞（带归因），逗号分隔")
+    p.add_argument("--evidence", default="", help="close 必填：闭合证据")
     p = sub.add_parser("problem")
     p.add_argument("sys")
     p.add_argument("action", choices=("add", "defer", "close", "list"))
@@ -1859,6 +1937,7 @@ def main(argv=None):
         "eda-mcp": cmd_eda_mcp,
         "tick": cmd_tick,
         "trace": cmd_trace,
+        "iteration": cmd_iteration,
         "milestone": cmd_milestone,
         "waive": cmd_waive,
         "marks": cmd_marks,

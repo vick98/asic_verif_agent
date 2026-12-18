@@ -352,6 +352,13 @@ def _tick_data_lists(root, name, state):
         human.append(_human_item(
             "escalation", "升级上报：state verify 失败（证据异常）：%s" % message,
             "python3 script/framework.py state verify %s" % name, reasons=[message]))
+    # 迭代 reconcile（方案 §11.2）：开放迭代显示在"可推进的工作"里，每轮给出
+    # 闭环下一步（回归 → 累计覆盖率 → 归因补例 → 闭合），不停留在停点视角。
+    from framework.engine.iterations import next_steps as _iteration_steps
+    for step in _iteration_steps(state):
+        todo.append(_todo_item("iteration", step,
+                               "python3 script/framework.py iteration %s list" % name,
+                               reasons=[step]))
     return todo, human
 
 

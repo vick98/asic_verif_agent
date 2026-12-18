@@ -8,7 +8,7 @@
 
 | 层 | 范围 | 触发 | 波形 | 日志 | 判据 |
 |----|------|------|------|------|------|
-| 冒烟 | 冒烟子集 | RTL 变更/每日 | off | 默认 | 子集全 PASS（V12） |
+| 冒烟 | 全部基础用例（case catalog basic 全集） | RTL 变更/每日 | off | 默认 | 基础 CASE×seed 全 PASS（V12） |
 | 夜间回归 | 全量用例 × seed | 每晚 | off | 错误+摘要 | cases_run = 用例数 × seed 数 |
 | 长随机 | 全量 + 多 seed | 签核前/持续 | off | UVM_LOW/UVM_NONE，只打错误与 [CASE_END] | 全量 + 多 seed + 无 crash |
 | 调试复跑 | 单用例 | 失败后 | 单用例开 | UVM_HIGH | 同 seed 复现同一错误 |

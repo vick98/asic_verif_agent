@@ -4,7 +4,7 @@
 
 对应章节模型的 `smoke`（停点 V12）。产物：`evidence/{sys}_smoke_report.md`。正文从第 2 章起，章节与顺序以 `framework/templates/chapters.yaml` 的 `smoke` 条目为准；判据见 `rules/sim.md`，交付前自检见 `rules/roles/v_regress.md`。
 
-## 2 冒烟子集
+## 2 基础用例集
 
 | CASE-ID | 功能点 | 目的 | 配置 | seed | 运行记录 |
 |---------|--------|------|------|------|----------|
@@ -13,11 +13,11 @@
 | CASE-<MOD>-003 | VP-<MOD>-003 | 非法配置 | mode=2'b11 | 1 | R0xxx |
 | CASE-<MOD>-007 | VP-<MOD>-007 | 背压/握手 | m_bp_en=1 | 1 | R0xxx |
 
-写作要点：子集与 `case_plan` 一致（`SM1`）；覆盖复位、基本功能、边界、一个错误路径、一个背压/并发场景；冒烟通常 1 个 seed；每个子集用例有 R 号。
+写作要点：**冒烟集严格等于全部基础用例**（case catalog basic 全集，方案 §4 V12；`SM1`/`SM5`）——漏跑、替代、非基础用例混入基础 tc_list 都是违例；覆盖复位、基本功能、边界、一个错误路径、一个背压/并发场景；冒烟通常 1 个 seed；每个基础用例有 R 号。
 
 ## 3 结果
 
-- 冒烟子集全 PASS（`scenario=sys` 冒烟运行）；`cases_run = 子集用例数 × seed 数`；无 crash、无 `UVM_FATAL`、无超时。
+- 全部基础用例全 PASS（`scenario=smoke` 冒烟运行）；`cases_run = 基础用例数 × seed 数`；无 crash、无 `UVM_FATAL`、无超时。
 - 记运行记录号、工具/UVM 版本、TB 摘要、RTL/交付包摘要；不抄日志。
 - 与 V11 自测报告的关系：自测报告未过期（平台代码未改），否则先重跑自测。
 

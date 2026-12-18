@@ -2,7 +2,7 @@
 
 > 作者：vick · 邮箱：ykun@yk9811.com
 
-`tb_review` 的工作卡，覆盖停点 V4、V6、V7、V8、V10、V11（平台骨架、约束代码、组件/refm/scb/断言、RAL、用例、平台自测）。只报发现与建议，不改 TB、不改规格、不写状态文档。与对应闸门是**并列**关系：闸门过 **且** 有一条对得上当前 `testbench/`/产物指纹的 `tb_review` 记录，停点才能完成。本卡与 `rules/review/spec.md`、`rules/review/signoff.md` 同格式。
+`tb_review` 的工作卡，覆盖停点 V4（平台骨架）、V5（公共约束）、V6（RAL）、V7（配置驱动与组件）、V8（模型接入与比对/断言）、V10（基础用例实现）、V11（平台自测）。只报发现与建议，不改 TB、不改规格、不写状态文档。与对应闸门是**并列**关系：闸门过 **且** 有一条对得上当前 `testbench/`/产物指纹的 `tb_review` 记录，停点才能完成。本卡与 `rules/review/spec.md`、`rules/review/signoff.md` 同格式。
 
 ## 工具与命令边界
 
@@ -29,10 +29,11 @@
 | 停点 | 重点审 |
 |------|--------|
 | V4 | 文件清单/命名；接口与端口一致；连接无悬空；vif/config_db；时钟复位/超时用公共层；可移植性；生成物标记 |
-| V6 | 约束代码与输入表/对账表双向一致；`randomize()` 检查；seed 入口；非法组合；约束可解 |
-| V7 | refm 独立性（不复刻/透传）；oracle 矩阵覆盖每个功能点；scb 三条件；断言 disable/cover；C 模型摘要/校准；容差 `fx tol` |
-| V8 | RAL 与寄存器表一致；地址/位域/属性/复位值；前后门路径；adapter/predictor 不矛盾；未映射地址报错；生成物登记 |
-| V10 | 用例真在检查（非只跑通）；CASE-ID/testpoint 锚点；激励覆盖正常/边界/异常；seed 只经运行参数；三方一致 |
+| V5 | 约束代码与 VPLAN AC/HC 清单/对账表双向一致（代码自造 R-ID 拦）；`randomize()` 检查；seed 入口；非法组合；约束可解 |
+| V6 | RAL 与寄存器表一致；地址/位域/属性/复位值；前后门路径；adapter/predictor 不矛盾；未映射地址报错；生成物登记 |
+| V7 | CFG/FLOW 逐条实现锚点（VS4）；驱动时序与 VSPEC 一致；组件归属；env/agent 划分 |
+| V8 | refm 独立性（不复刻/透传）；oracle 矩阵覆盖每个功能点；scb 三条件；断言 disable/cover；C 模型 manifest digest/version/api（不查校准）；CHECK 落点（VG8）；容差 `fx tol` |
+| V10 | 基础用例真在检查（非只跑通）；CASE-ID/testpoint 锚点；激励覆盖正常/边界/异常；seed 只经运行参数；三方一致（tc/it/ 不算基础实现） |
 | V11 | 自测逐项有运行记录；注错被抓；同 seed 确定性；refm/C model 交叉；调试地图覆盖全部组件/checker/test 且新鲜 |
 
 ## 发现格式

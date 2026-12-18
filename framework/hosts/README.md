@@ -17,8 +17,8 @@
 
 | id | 标题 | 里程碑 | 覆盖停点 | 必读 |
 |----|------|--------|----------|------|
-| `host_plan` | 计划与平台主持 | MV1、MV2 | 1–11 | `rules/host/plan.md` |
-| `host_run` | 回归与签核主持 | MV3 | 12–16 | `rules/host/run.md` |
+| `host_plan` | 计划与平台主持 | MV1、MV2 | 1–12 | `rules/host/plan.md` |
+| `host_run` | 回归与签核主持 | MV3 | 13–16 | `rules/host/run.md` |
 
 主持卡与角色卡一样生成到 `skills/<id>/SKILL.md`，正文由渲染器模板生成并填入动作策略表与停点总表。
 

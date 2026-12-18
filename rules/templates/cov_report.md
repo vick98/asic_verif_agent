@@ -2,7 +2,7 @@
 
 > 作者：vick · 邮箱：ykun@yk9811.com
 
-对应章节模型的 `cov_report`（停点 V14）。产物：`evidence/{sys}_cov_report.md`。正文从第 2 章起，章节与顺序以 `framework/templates/chapters.yaml` 的 `cov_report` 条目为准；规则见 `rules/cov.md`，交付前自检见 `rules/roles/v_cov.md`。
+对应章节模型的 `cov_report`（停点 V14，最终准出；V13 迭代轮次的 collect 收集共用本模板，结论按轮次写）。产物：`evidence/{sys}_cov_report.md`。正文从第 2 章起，章节与顺序以 `framework/templates/chapters.yaml` 的 `cov_report` 条目为准；规则见 `rules/cov.md`，交付前自检见 `rules/roles/v_cov.md`。
 
 ## 2 数据来源与合并
 
@@ -14,7 +14,7 @@
 | 覆盖类型 | line/cond/fsm/tgl/func/断言/寄存器 |
 | 数据新鲜度 | `based_on_sim` = 最近全量回归；工具/UVM 版本 |
 
-写作要点：记录必须绑定最近全量回归（`CC4`）、已合并、未过期；不手算数字；覆盖报告只引 R 号与合并记录。
+写作要点：记录必须绑定相应回归（collect 绑本轮 `--iteration IT-xxx` 回归；final 绑最终 `--final` 全量回归，`CC4`/`CC5`）、已合并、未过期；逐 bin 明细来自运行记录 `checks.bin_hits`（driver 协议 `COV_BIN <COV-ID> <bin> <hits>`）；不手算数字；覆盖报告只引 R 号与合并记录。
 
 ## 3 功能覆盖
 
@@ -42,8 +42,8 @@
 
 | 未覆盖项 | 类型 | 归因 | 处置 | 责任人/停点 |
 |----------|------|------|------|-------------|
-| cfg 组合 10 | 用例缺失 | 未写组合用例 | 补 CASE-<MOD>-013，回 V10 | v_env |
-| len=64 边界 | 约束缺失 | 权重过低 | 调 R001 权重，回 V6 | v_rand |
+| cfg 组合 10 | 用例缺失 | 未写组合用例 | 补 CASE-<MOD>-013（相应迭代） | v_regress |
+| len=64 边界 | 约束缺失 | 权重过低 | 调 R001 权重，回 V5 公共约束 | v_rand |
 | 保留编码 2'b11 | RTL 不可达 | 规格保留 | 豁免 COV + D<阶段>-NNN | 主持者 |
 | 复位同步器 tgl | 工具伪覆盖 | X 传播 | 豁免 COV + D<阶段>-NNN | 主持者 |
 
@@ -56,7 +56,7 @@
 | 补用例 | cg_<feature>.cx_<a>_<b>.cfg10 | V10 | CASE-<MOD>-013 | V13 全量 + V14 |
 | 改约束 | cg_<feature>.cp_len.hi | V6 | R001 权重 6→8 | V13/V14 |
 
-写作要点：新增用例必须回 `case_plan` 与追溯矩阵登记；改约束必须同步 `rand_input`/`rand_spec`；补完重跑 V13/V14，不拿旧覆盖记录。
+写作要点：新增用例登记进 case catalog/case_iterations 并重渲染追溯矩阵（生成物，不回写基线指纹）；改公共约束同步 `vplan` 约束清单与 `rand_spec`；collect 记录绑定本轮回归，final 记录绑定最终全量回归（`--final`），不拿旧覆盖记录。
 
 ## 7 豁免
 

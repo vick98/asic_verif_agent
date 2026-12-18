@@ -1,7 +1,12 @@
 # 作者：vick
 # 邮箱：ykun@yk9811.com
 
-"""随机约束闸门（VR0–VR7）：输入/确认、代码锚点、对账、seed 纪律。"""
+"""随机约束闸门（VR1–VR5）：公共约束实现与 VPLAN 对账、代码锚点、seed 纪律。
+
+verification-flow-rework（方案 §6.2/§8.1）：约束输入与确认前移到 VPLAN（行 2，
+由 vplan 闸门查 AC/HC 清单与 constraint_confirm 裁决）；本闸门在行 5 检查公共
+约束实现——rand_spec 与代码双向对账之外，还必须与 VPLAN 的约束清单双向对账
+（代码里的 R-ID 都要在 VPLAN 登记；用例只允许追加/收窄，不得绕过公共合法域）。"""
 
 import os
 import re
@@ -27,9 +32,9 @@ def scan(root, name, stop, state, base):
     sid = int(stop["id"])
     findings = []
     if sid == 5:
-        findings.extend(_scan_input(base, name, state))
-    if sid == 6:
+        # 行 5（公共随机约束实现）：实现与 VPLAN 约束清单双向对账。
         findings.extend(_scan_code(base, name))
+        findings.extend(_scan_vplan_reconciliation(base, name))
     return findings
 
 
@@ -42,27 +47,28 @@ def _decisions(state):
     return out
 
 
-def _scan_input(base, name, state):
-    rel = "vplan_doc/%s_rand_input.md" % name
+def _scan_vplan_reconciliation(base, name):
+    """公共约束 ↔ VPLAN 约束清单双向对账（方案 §6.2 约束前移）。
+
+    rand_spec 与 rand/ 代码里的 R-ID 都要在 VPLAN 的约束清单（AC/HC 表或正文
+    R-ID 引用）登记——代码自造公共约束等于绕过 V2 的确认，直接违例。
+    """
+    rel = "vplan_doc/%s_rand_spec.md" % name
     text = read_rel(base, rel)
     findings = []
     if not text:
-        return [finding("VR0", rel, "缺少随机约束输入 %s" % rel)]
-    for chapter in ("随机化对象", "配置参数", "约束清单", "非法组合", "种子策略", "确认与裁决"):
-        if chapter not in text:
-            findings.append(finding("VR0", rel, "缺章节：%s" % chapter))
-    # 非法组合：要么有表且非空，要么紧随章后整句写“无（非法组合）”——
-    # 后文 80 字内出现任意“无”字不再算声明（去豁口）。
-    combo_headers, combo_rows = table_by_header(text, "非法组合") or ([], [])
-    segment = text.split("非法组合", 1)[1] if "非法组合" in text else ""
-    declared_no_combo = "无非法组合" in text or bool(NO_COMBO.search(segment[:400]))
-    if not combo_rows and "非法组合" in text and not declared_no_combo:
-        findings.append(finding("VR6", rel, "非法组合表为空，且未明确写“无非法组合”"))
-    # 确认：确认表每行要有 D 号或 defer；文本里出现的 D 号必须已入库
-    # 确认动作：至少一条有效决定（由 constraint_confirm 动作写入）
-    if not any("随机约束" in str(row.get("content") or "") or "约束" in str(row.get("content") or "")
-               for row in _decisions(state)):
-        findings.append(finding("VR7", rel, "缺随机约束确认记录（constraint_confirm 点选入库）"))
+        return findings
+    vplan_text = read_rel(base, "vplan_doc/%s_vplan.md" % name)
+    if not vplan_text:
+        findings.append(finding("VR2", "vplan_doc/%s_vplan.md" % name,
+                                "缺 VPLAN：公共约束没有上游事实源，无法对账"))
+        return findings
+    vplan_ids = set(re.findall(r"\bR\d{3}\b", vplan_text))
+    spec_ids = set(re.findall(r"\bR\d{3}\b", text))
+    for rid in sorted(spec_ids - vplan_ids):
+        findings.append(finding("VR2", rel,
+                                "公共约束 %s 未在 VPLAN 约束清单登记（约束前移：先在行 2 定义，再在行 5 实现）"
+                                % rid))
     return findings
 
 

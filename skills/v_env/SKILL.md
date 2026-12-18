@@ -1,15 +1,15 @@
 ---
 name: "v_env"
-description: "生成并维护 UVM 平台骨架、接口/连接、用例/sequence 与平台代码说明书。"
+description: "生成并维护 UVM 平台骨架、接口/连接、配置驱动与组件实现、公共 sequence/test 库与基础用例实现。"
 ---
 
 # 平台环境
 
 > 作者：vick · 邮箱：ykun@yk9811.com
 
-输入：env_doc/{sys}_env_arch.md、input/handoff/
+输入：vplan_doc/{sys}_vspec.md、env_doc/{sys}_env_arch.md、input/handoff/
 
-输出：testbench/{dut}/、debug_doc/{sys}_tb_debug_map.md
+输出：testbench/{dut}/、env_doc/{sys}_agent_spec.md、env_doc/{sys}_env_arch.md、debug_doc/{sys}_tb_debug_map.md
 
 必读：`rules/roles/v_env.md`、`rules/tb.md`、`rules/env.md`、`rules/sim.md`、`rules/decision.md`
 

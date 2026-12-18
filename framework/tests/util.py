@@ -9,7 +9,10 @@ import shutil
 import tempfile
 import unittest
 
-_SKIP_DIRS = {".git", "work", "lint", "coverage", "gls", "__pycache__", "_research"}
+# "locks" 只跳过仓库根的活动写权限台账（locks/registry.json）：测试副本里的锁
+# 台账必须从空表开始，否则活动台账里的授权（如主持者当前在途的派工锁）会被
+# 原样带进副本，让 LockRegistry 并发/冲突测试随现场状态漂移。
+_SKIP_DIRS = {".git", "work", "lint", "coverage", "gls", "__pycache__", "_research", "locks"}
 AUTHOR = "author-01"
 REVIEWER = "reviewer-02"
 REVIEW_REPORT_TABLE = (
@@ -142,6 +145,11 @@ def make_handoff(root, name, level="plan", dut="demo_dut", broken=False):
                       "size": len(text.encode())})
     if broken:
         write(os.path.join(pkg, "docs/spec_doc/demo_spec.md"), "# 被篡改\n")
+    # 六类输入语义组（handoff 闸门 INPUT_GROUPS）：缺的组按组名显式登记为已知缺口
+    # （方案 §6.1：六类输入齐备或明确缺失）。测试包只交付 info/flow/plan/spec；
+    # 接口资料由 ports.json（非空）替代；算法与寄存器资料未交付（registers.json
+    # 为空），按组名登记 known_gaps。
+    known_gaps = ["算法文档", "寄存器资料"]
     manifest = {
         "schema_version": 1,
         "package_id": pkg_id,
@@ -154,7 +162,7 @@ def make_handoff(root, name, level="plan", dut="demo_dut", broken=False):
                      "testpoints": "extracts/testpoints.json",
                      "trace_anchors": "extracts/trace_anchors.json"},
         "required_for": [1],
-        "known_gaps": [],
+        "known_gaps": known_gaps,
     }
     import yaml
     write(os.path.join(pkg, "MANIFEST.yaml"), yaml.safe_dump(manifest, allow_unicode=True, sort_keys=False))

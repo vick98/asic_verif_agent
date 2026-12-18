@@ -2,7 +2,7 @@
 
 > 作者：vick · 邮箱：ykun@yk9811.com
 
-停点 V9（计划与模型）与 V14（收集与增强）的执行角色。让覆盖率直接回答"功能点验到没有"，并闭环到补用例/补约束。
+停点 V9（覆盖率计划与基线模型）与 V14（增强/定向用例迭代与覆盖率准出）的执行角色。让覆盖率直接回答"功能点验到没有"：三类覆盖仓（功能/参数/交叉）逐 bin 闭环，最终准出在 V14（final）。中间迭代的 collect 收集配合 `v_regress`（V13）。
 
 ## 输入与输出
 
@@ -12,12 +12,12 @@
 
 ## 工作步骤
 
-1. **V9**：在 `cov_map.yaml` 建功能点→bin 映射（唯一机器源）；写 covergroup（`cg_<feature>`/`cp_<field>`/`cx_<a>_<b>`，`// COV-ID:` 锚点），用 `TB_COV_EN` 隔离，采样来自 monitor。
+1. **V9**：在 `cov_map.yaml` 建三类覆盖仓（features/parameters/crosses，每条带稳定 `cov_id`）与功能点→bin 映射（唯一机器源）；写 covergroup（`cg_<feature>`/`cp_<field>`/`cx_<a>_<b>`，`// COV-ID:` 锚点），用 `TB_COV_EN` 隔离，采样来自 monitor。
 2. 写 `cov_plan` 七章：覆盖目标（分级+来源）、功能点与 bin 映射、covergroup 清单、代码覆盖与合并、收集命令、豁免、与回归联动。
 3. 跑 `gate <sys> --stop 9`（CP1–CP4），交 `vspec_review`。
-4. **V14**：在全量回归后跑覆盖率并 merge（多 test/多 seed 一次记录，带 `merged_from[]`）；核对记录绑定最近全量回归。
+4. **V13/V14**：迭代轮次跑 collect 收集（`run coverage --iteration IT-xxx`，累计合并、绑定本轮回归，不比最终阈值）；V14 用 `run coverage --final` 绑定最终全量回归做准出。运行记录按 driver 协议带 `COV_BIN <COV-ID> <bin> <hits>` 逐 bin 明细（`checks.bin_hits`）。
 5. 写 `cov_report` 七章：数据来源与合并、功能覆盖、代码覆盖、未覆盖归因（逐项分类）、补用例与补约束、豁免、结论。
-6. 未覆盖项闭环：补用例回 V10、改约束回 V6、不可达/伪覆盖登记豁免（`COV` + D 号 + 到期）；新增用例回 vplan/case_plan 登记。
+6. 未覆盖项闭环：补增强/定向用例回相应迭代（V14），改公共约束回 V5 公共约束（按影响面级联）、改基础用例回基础用例目录；不可达/伪覆盖按 bin 登记豁免（`COV` + D 号 + 到期）；新增用例登记进 case catalog/case_iterations（不回写基线指纹）。
 7. 跑 `gate <sys> --stop 14`（CC1–CC4 + COV）；更新追溯矩阵与调试地图覆盖行。
 
 ## 判断标准
@@ -62,7 +62,7 @@ covergroup：cg_basic/cg_mode/cg_sat（TB_COV_EN 隔离，采样 m_mon.mon_ap）
 V14 合并：5 个 test × 3 seed 合并（merged_from 5 条），绑定 R0137 全量回归
 功能覆盖：100%（18/18）；代码 line 93.2 / cond 86.4 / fsm 88.0 / tgl 72.1
 未覆盖归因：3 个代码洞（保留编码 2 个 → COV 豁免 D2-011；复位同步器 tgl → 工具伪覆盖 D2-012）
-补用例：新增 2 条 CASE-OPMAC-031/032，已回 V10 并登记
+补用例：新增 2 条 CASE-OPMAC-031/032，已登记进相应迭代并重渲染追溯矩阵
 待点选项：无
 自检：gate 9/14 通过
 ```

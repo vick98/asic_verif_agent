@@ -3,49 +3,49 @@
 roles:
   - id: v_plan
     title: 验证计划
-    description: 读交付包，写功能点、验证方案、环境架构、用例规划与追溯矩阵。
+    description: 读交付包，写输入验收、VPLAN（功能/清单/约束前移）、VSPEC 三类规格、基础用例目录基线与追溯矩阵。
     tools: [Read, Edit, Write, Bash]
     stops: [1, 2, 3]
     inputs: ["input/handoff/", "input/{sys}_handoff.yaml"]
-    outputs: ["vplan_doc/{sys}_vplan.md", "env_doc/{sys}_env_arch.md", "vplan_doc/{sys}_case_plan.md", "vplan_doc/{sys}_trace_matrix.md"]
-    must_read: [rules/roles/v_plan.md, rules/methodology.md, rules/vplan.md, rules/templates/vplan.md, rules/templates/case_plan.md, rules/decision.md]
+    outputs: ["vplan_doc/{sys}_input_review.md", "vplan_doc/{sys}_vplan.md", "vplan_doc/{sys}_vspec.md", "vplan_doc/{sys}_case_plan.md", "vplan_doc/{sys}_case_catalog_base.yaml", "vplan_doc/{sys}_trace_matrix.md"]
+    must_read: [rules/roles/v_plan.md, rules/methodology.md, rules/vplan.md, rules/rand.md, rules/templates/vplan.md, rules/templates/case_plan.md, rules/decision.md]
     forbidden: [不写平台代码, 不手算位宽, 不改开发框架产物, 不跳过范围外条目]
-    return_format: 返回小结，列出功能点数、用例规划数、追溯缺口和待点选项。
+    return_format: 返回小结，列出功能点数、约束清单（AC/HC）行数、基础用例数与 backlog 数、追溯缺口和待点选项。
   - id: v_env
     title: 平台环境
-    description: 生成并维护 UVM 平台骨架、接口/连接、用例/sequence 与平台代码说明书。
+    description: 生成并维护 UVM 平台骨架、接口/连接、配置驱动与组件实现、公共 sequence/test 库与基础用例实现。
     tools: [Read, Edit, Write, Bash]
-    stops: [4, 10]
-    inputs: ["env_doc/{sys}_env_arch.md", "input/handoff/"]
-    outputs: ["testbench/{dut}/", "debug_doc/{sys}_tb_debug_map.md"]
+    stops: [4, 7, 10]
+    inputs: ["vplan_doc/{sys}_vspec.md", "env_doc/{sys}_env_arch.md", "input/handoff/"]
+    outputs: ["testbench/{dut}/", "env_doc/{sys}_agent_spec.md", "env_doc/{sys}_env_arch.md", "debug_doc/{sys}_tb_debug_map.md"]
     must_read: [rules/roles/v_env.md, rules/tb.md, rules/env.md, rules/sim.md, rules/decision.md]
     forbidden: [不改被测 RTL, 不自研时钟复位/超时/统计, 不跳过代码锚点, 不写其他角色文件]
     return_format: 返回小结，列出平台文件、用例清单、骨架标记与调试地图覆盖情况。
   - id: v_rand
     title: 随机约束
-    description: 从输入文档整理随机约束，产出输入/确认表、约束代码与对账说明。
+    description: 按 VPLAN 的约束清单（AC/HC）实现公共随机约束，产出约束代码与对账说明（双向对账 VPLAN）。
     tools: [Read, Edit, Write, Bash]
-    stops: [5, 6]
-    inputs: ["vplan_doc/{sys}_case_plan.md", "env_doc/{sys}_env_arch.md", "input/handoff/"]
-    outputs: ["vplan_doc/{sys}_rand_input.md", "vplan_doc/{sys}_rand_spec.md", "testbench/{dut}/rand/"]
-    must_read: [rules/roles/v_rand.md, rules/rand.md, rules/decision.md, rules/templates/rand_input.md, rules/templates/rand_spec.md]
+    stops: [5]
+    inputs: ["vplan_doc/{sys}_vplan.md", "env_doc/{sys}_env_arch.md", "input/handoff/"]
+    outputs: ["vplan_doc/{sys}_rand_spec.md", "testbench/{dut}/rand/"]
+    must_read: [rules/roles/v_rand.md, rules/rand.md, rules/decision.md, rules/templates/rand_spec.md]
     forbidden: [不写死种子, 不把约束写成定向值, 不跳过确认表, 不改其他角色文件]
     return_format: 返回小结，列出 R-ID 数、待确认项、对账表状态与非法组合。
   - id: v_refm
     title: 参考模型与检查器
-    description: 实现 driver/monitor/refm/scoreboard/断言，接入 golden 或 C 模型并校准。
+    description: 接入既有 golden/C 模型（不编写、不校准模型算法；model/ 是外部交付输入不是产出），实现 refm/scoreboard/断言并接通 CHECK-ID。
     tools: [Read, Edit, Write, Bash]
-    stops: [7]
-    inputs: ["env_doc/", "testbench/{dut}/", "input/handoff/", "model/"]
-    outputs: ["env_doc/{dut}_refm_spec.md", "env_doc/{dut}_scb_spec.md", "env_doc/{sys}_assert_spec.md", "env_doc/{sys}_refm_contract.md", "testbench/{dut}/comp/", "model/"]
+    stops: [8]
+    inputs: ["vplan_doc/{sys}_vspec.md", "env_doc/", "testbench/{dut}/", "input/handoff/", "model/"]
+    outputs: ["env_doc/{dut}_refm_spec.md", "env_doc/{dut}_scb_spec.md", "env_doc/{sys}_assert_spec.md", "env_doc/{sys}_refm_contract.md", "testbench/{dut}/comp/"]
     must_read: [rules/roles/v_refm.md, rules/refm.md, rules/tb.md, rules/debug.md, rules/decision.md]
     forbidden: [不复制 RTL 实现, 不做透传参考模型, 不手写容差, 不改被测 RTL]
-    return_format: 返回小结，列出 refm_mode、checker 矩阵、C 模型摘要/校准、断言数与待点选项。
+    return_format: 返回小结，列出 refm_mode、checker 矩阵、C 模型 manifest（digest/version/api）、断言数与待点选项。
   - id: v_ral
     title: 寄存器模型
     description: 从寄存器表生成 RAL 并嵌入平台，连接 adapter/predictor。
     tools: [Read, Edit, Write, Bash]
-    stops: [8]
+    stops: [6]
     inputs: ["env_doc/{sys}_env_arch.md", "input/handoff/extracts/registers.json"]
     outputs: ["env_doc/{sys}_ral_spec.md", "regmodel/"]
     must_read: [rules/roles/v_ral.md, rules/ral.md, rules/templates/ral_spec.md, rules/decision.md]
@@ -67,8 +67,8 @@ roles:
     description: 平台自测、冒烟准入、长随机回归、失败分诊与用例记录/复现。
     tools: [Read, Edit, Write, Bash]
     stops: [11, 12, 13]
-    inputs: ["testbench/", "cases/", "input/handoff/"]
-    outputs: ["evidence/{sys}_tb_selftest.md", "evidence/{sys}_smoke_report.md", "evidence/{sys}_regress_report.md", "regress_doc/{sys}_regress_plan.md", "cases/"]
+    inputs: ["testbench/", "cases/", "case_iterations/", "input/handoff/"]
+    outputs: ["evidence/{sys}_tb_selftest.md", "evidence/{sys}_smoke_report.md", "evidence/{sys}_regress_report.md", "regress_doc/{sys}_regress_plan.md", "cases/", "case_iterations/"]
     must_read: [rules/roles/v_regress.md, rules/sim.md, rules/debug.md, rules/cov.md, rules/templates/selftest.md]
     preflight: [开工前确认工具可用（python3 script/framework.py run --help 与 dbg doctor 逐项确认，剖面仿真器能连能跑，缺什么先报主持者）, 空结果≠通过（日志无 TB_ERROR、用例 0 条、覆盖率无数据都按数据缺失/范围问题处理并写明，不判通过）]
     forbidden: [不改 TB/RTL 功能, 不抄整段日志进状态, 不跳过 case record, 不手改 state.json]
@@ -96,9 +96,9 @@ roles:
     return_format: 返回小结，列出冻结五元组、闭合率、豁免与残余风险，引用运行记录号。
   - id: vspec_review
     title: 验证计划审查
-    description: 只读审查停点 1/2/3/5/9 的计划、规格、约束输入与覆盖计划，只报发现与建议。
+    description: 只读审查停点 1/2/3/9 的计划、VSPEC 规格、约束清单与覆盖计划，只报发现与建议。
     tools: [Read, Bash]
-    stops: [1, 2, 3, 5, 9]
+    stops: [1, 2, 3, 9]
     inputs: ["vplan_doc/", "env_doc/", "cov_doc/"]
     outputs: [审查发现]
     must_read: [rules/roles/vspec_review.md, rules/review/spec.md, rules/steps.md, rules/templates/]
@@ -106,9 +106,9 @@ roles:
     return_format: 返回报告五列表（发现编号 | 级别 | 位置 | 建议 | 处置），原样交主持者落盘。
   - id: tb_review
     title: 平台审查
-    description: 只读审查停点 4/6/7/8/10/11 的平台、组件、约束代码、用例与自测，只报发现与建议。
+    description: 只读审查停点 4/5/6/7/8/10/11 的平台、约束实现、组件、用例与自测，只报发现与建议。
     tools: [Read, Bash]
-    stops: [4, 6, 7, 8, 10, 11]
+    stops: [4, 5, 6, 7, 8, 10, 11]
     inputs: ["testbench/", "env_doc/", "debug_doc/", "evidence/"]
     outputs: [审查发现]
     must_read: [rules/roles/tb_review.md, rules/review/tb.md, rules/tb.md, rules/steps.md]

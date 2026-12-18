@@ -4,23 +4,23 @@
 
 这是 UVM 验证框架的常驻入口。长文在 `rules/`，停点定义在 `framework/flow_model.yaml`。不要把规则正文抄进对话。
 
-本框架是**独立**的验证框架：自带 `framework/`、`script/`、`rules/`、`skills/`、`toolchain/`、`tools/`、`tb_uvm_common/`，不 import 设计侧代码、不读设计侧活目录、不共享 `state.json`。与设计侧（你的 RTL/文档开发仓库）的唯一接口是**版本化交付包**（`handoff/<pkg-id>/`）：设计侧用 `tools/handoff_export.py` 导出，验证实例整包导入到 `input/handoff/<pkg-id>/`。
+本框架是**独立**的验证框架：自带 `framework/`、`script/`、`rules/`、`skills/`、`toolchain/`、`tools/`、`tb_uvm_common/`，不 import 开发框架代码、不读开发框架活目录、不共享 `state.json`。与开发框架的唯一接口是**版本化交付包**（`handoff/<pkg-id>/`）：开发侧导出，验证实例整包导入到 `input/handoff/<pkg-id>/`。
 
 开始或恢复一个验证实例时：
 
-1. `python3 script/framework.py status <sys>`。向开发者报告停点时用停点名字（如"验证方案与环境架构"），不只报编号；首次提到写"行 2（验证方案与环境架构）"，之后直接用名字，编号只留在命令与状态字段里。
+1. `python3 script/framework.py status <sys>`。向开发者报告停点时用停点名字（如"VPLAN：功能、清单与约束"），不只报编号；首次提到写"行 2（VPLAN：功能、清单与约束）"，之后直接用名字，编号只留在命令与状态字段里。
 2. 位宽、定点、容差只使用 `python3 script/framework.py fx` 的输出，再写入文档；验证文档不手算。
 3. 仿真、覆盖率、门级、DPI 与回归使用 `python3 script/framework.py run`。工具和主机只在 `toolchain/profiles/`。
 4. 停点流转使用 `python3 script/framework.py tick`：它按四相位自动做——指纹失效退回并级联、依赖定稿的未开始停点自动启动、判据齐备的停点自动完成或置送审态（待里程碑）、复核恢复。`advance` 只保留主动退回（`--to 进行中`）与带违例送审（`--to 已送审 --allow-violation`）。
 5. 裁决使用 `decision`。方向性选择和数值由开发者点选；随机约束确认、模型接受、GLS 豁免也走点选入库。
 6. 人机交互只有三条通道，逐项归属见下方动作策略表（唯一事实源在 `framework/flow_model.yaml`）：
    **决策点选**：只问方向、数值、冲突、回修升级、红线；**出现即报，不攒批**，协调性内容与简单决定由主持者自行处理。呈现选项时一并给出"推迟决定"一项；选了"推迟决定"就用 `python3 script/framework.py problem <sys> defer --id I00x --until <停点号|MV1|MV2|MV3> [--reason "…"]` 落盘。回答后点选即入库，不再追问"是否确认"。
-   **里程碑**：MV1 验证方案确认 / MV2 平台冻结 / MV3 验证签核放行，开发者读一份审阅包回答通过与否；只有 MV3 才要终端照抄。
+   **里程碑**：MV1 验证方案确认 / MV2 平台冻结与基础准入 / MV3 验证签核放行，开发者读一份审阅包回答通过与否；只有 MV3 才要终端照抄。
    **其余动作全自动**：闸门与独立审查记录齐备即完成，写进事件日志与简报，不打断开发者。每个工作包后跑 tick，按两张清单行动。
 7. 执行与走查鼓励派给子代理并行做，但先按 `rules/methodology.md` 的"派工与并行"划文件归属：同一文件同一时间只有一个写入者，`state.json` 与 `hosts` 生成物只由主持者处理。
 8. 写入只用宿主的文件工具（`read`/`edit`/`write`）；**不得**用 `sed`/`awk`/`python`/`perl` 等脚本或 `cat`/`tee` 重定向改写文档、平台代码、规则与 `state.json`。脚本只允许生成**全新的派生物**（如 RAL 骨架、平台骨架、replay 用例、追溯矩阵），且生成器与产物一起登记、产物头部标"生成物，请勿手改"。
 9. 调试取证据用 `python3 script/framework.py dbg <sys> …`。先读 `debug_doc/{sys}_tb_debug_map.md` 的"调试入口与分诊树"与 CHECK-ID 行，再读对应规格章节，最后才读源码；返回小结带 `file:line` 与规格章节锚点。细则见 `rules/debug.md`、`rules/waveform.md`。
-10. 交付包：`python3 tools/handoff_export.py` 从设计侧仓库导出；`python3 script/framework.py package <sys> import --package <包目录>` 导入，`package <sys> check` 校验；换包会触发指纹级联。
+10. 交付包：`python3 tools/handoff_export.py` 从开发框架导出；`python3 script/framework.py package <sys> import --package <包目录>` 导入，`package <sys> check` 校验；换包会触发指纹级联。
 
 动作策略表（唯一事实源：`framework/flow_model.yaml` 的 `actions:` 与 `milestones:`；红线永不自动，规则正文只引用本表不重复）：
 
@@ -49,30 +49,30 @@
 | 修改动作策略表或里程碑定义 | 红线 | — |
 | 多验证实例在途时的消歧选择 | 决策 | — |
 | 里程碑 MV1 验证方案确认（覆盖行 1、2、3，阻塞行 4） | 里程碑 | 审阅包齐备后点选确认 |
-| 里程碑 MV2 平台冻结（覆盖行 4、5、6、7、8、9、10、11，阻塞行 12） | 里程碑 | 审阅包齐备后点选确认 |
-| 里程碑 MV3 验证签核放行（覆盖行 12、13、14、15、16） | 里程碑 | 审阅包齐备后终端照抄 |
+| 里程碑 MV2 平台冻结与基础准入（覆盖行 4、5、6、7、8、9、10、11、12，阻塞行 13） | 里程碑 | 审阅包齐备后点选确认 |
+| 里程碑 MV3 验证签核放行（覆盖行 13、14、15、16） | 里程碑 | 审阅包齐备后终端照抄 |
 
 
 停点总表（唯一事实源：`framework/flow_model.yaml` 的 `stops:`、`actions:` 与 `milestones:`；行、角色、闸门、完成方式、审查要求、所属里程碑都由它生成）：
 
 | 行 | 名字 | 角色 | 闸门 | 完成方式 | 审查要求 | 所属里程碑 |
 |----|------|------|------|----------|----------|--------------|
-| 1 | 验证输入与功能点拆解 | `v_plan` | handoff、docs、vplan | 自动完成（`tick`） | `vspec_review`（计划/规格停点级） | MV1 |
-| 2 | 验证方案与环境架构 | `v_plan` | docs、vspec | 自动完成（`tick`） | `vspec_review`（计划/规格停点级） | MV1 |
-| 3 | 用例规划与追溯矩阵 | `v_plan` | docs、vplan、trace | 自动完成（`tick`） | `vspec_review`（计划/规格停点级） | MV1 |
-| 4 | 平台骨架与 IO 接口/连线 | `v_env` | tbstruct | 自动完成（`tick`） | `tb_review`（平台停点级） | MV2 |
-| 5 | 随机约束输入与确认 | `v_rand` | docs、rand | 自动完成（`tick`） | `vspec_review`（计划/规格停点级） | MV2 |
-| 6 | 随机约束实现 | `v_rand` | rand | 自动完成（`tick`） | `tb_review`（平台停点级） | MV2 |
-| 7 | 组件实现与参考/比对/断言接入 | `v_refm` | refm、golden | 自动完成（`tick`） | `tb_review`（平台停点级） | MV2 |
-| 8 | 寄存器模型生成与嵌入 | `v_ral` | ral | 自动完成（`tick`） | `tb_review`（平台停点级） | MV2 |
-| 9 | 覆盖率计划与模型 | `v_cov` | docs、covplan | 自动完成（`tick`） | `vspec_review`（计划/规格停点级） | MV2 |
-| 10 | 用例编写 | `v_env` | tc | 自动完成（`tick`） | `tb_review`（平台停点级） | MV2 |
-| 11 | 平台自测（pre-RTL） | `v_regress` | selftest、debugmap | 里程碑 MV2 收口；在途调试事项挡送审 | `tb_review`（平台停点级） | MV2 |
-| 12 | 冒烟与平台准入 | `v_regress` | handoff、smoke、sim | 自动完成（`tick`）；在途调试事项挡送审 | 无（闸门与运行记录即审查） | MV3 |
-| 13 | 回归与缺陷闭环（长随机 + 用例记录） | `v_regress` | regress、sim | 自动完成（`tick`）；在途调试事项挡送审 | 无（闸门与运行记录即审查） | MV3 |
-| 14 | 覆盖率收集与增强 | `v_cov` | coverage | 自动完成（`tick`）；在途调试事项挡送审 | 无（闸门与运行记录即审查） | MV3 |
+| 1 | 验证输入包验收与输入追溯 | `v_plan` | handoff、docs | 自动完成（`tick`） | `vspec_review`（计划/规格停点级） | MV1 |
+| 2 | VPLAN：功能、清单与约束 | `v_plan` | docs、vplan | 自动完成（`tick`） | `vspec_review`（计划/规格停点级） | MV1 |
+| 3 | VSPEC：配置流程、比对节点与用例基线 | `v_plan` | docs、vplan、vspec、trace | 自动完成（`tick`） | `vspec_review`（计划/规格停点级） | MV1 |
+| 4 | UVM 环境架构与平台骨架 | `v_env` | tbstruct、vspec | 自动完成（`tick`） | `tb_review`（平台停点级） | MV2 |
+| 5 | 公共随机约束实现 | `v_rand` | rand | 自动完成（`tick`） | `tb_review`（平台停点级） | MV2 |
+| 6 | 寄存器模型生成与嵌入 | `v_ral` | ral | 自动完成（`tick`） | `tb_review`（平台停点级） | MV2 |
+| 7 | 配置驱动与 UVM 组件实现 | `v_env` | docs、vspec | 自动完成（`tick`） | `tb_review`（平台停点级） | MV2 |
+| 8 | 既有参考模型接入与比对/断言实现 | `v_refm` | refm、golden | 自动完成（`tick`） | `tb_review`（平台停点级） | MV2 |
+| 9 | 覆盖率计划与基线模型 | `v_cov` | docs、covplan | 自动完成（`tick`） | `vspec_review`（计划/规格停点级） | MV2 |
+| 10 | 公共 sequence/test 库与基础用例实现 | `v_env` | tc | 自动完成（`tick`） | `tb_review`（平台停点级） | MV2 |
+| 11 | 平台自测（pre-RTL） | `v_regress` | selftest、debugmap | 自动完成（`tick`）；在途调试事项挡送审 | `tb_review`（平台停点级） | MV2 |
+| 12 | 全部基础用例冒烟与平台准入 | `v_regress` | handoff、smoke、sim | 里程碑 MV2 收口；在途调试事项挡送审 | 无（闸门与运行记录即审查） | MV2 |
+| 13 | 进阶用例迭代与覆盖分析 | `v_regress` | regress、sim、coverage | 自动完成（`tick`）；在途调试事项挡送审 | 无（闸门与运行记录即审查） | MV3 |
+| 14 | 增强/定向用例迭代与覆盖率准出 | `v_cov` | coverage | 自动完成（`tick`）；在途调试事项挡送审 | 无（闸门与运行记录即审查） | MV3 |
 | 15 | 网表仿真（GLS） | `v_gls` | handoff、gatelevel | 自动完成（`tick`）；在途调试事项挡送审 | 无（闸门与运行记录即审查） | MV3 |
-| 16 | 验证签核 | `v_signoff` | signoff | 里程碑 MV3 收口；在途调试事项挡送审 | `signoff_review`（签核级） | MV3 |
+| 16 | 最终准出与验证签核 | `v_signoff` | signoff | 里程碑 MV3 收口；在途调试事项挡送审 | `signoff_review`（签核级） | MV3 |
 
 
 角色技能在 `skills/`。

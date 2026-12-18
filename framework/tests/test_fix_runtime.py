@@ -260,6 +260,26 @@ class FixRuntimeTest(RepoTest):
                                       {"scenario": "pubip", "module": "pubip_counter"})
             self.assertEqual(pubip.count("/pub_code/work/pubip_counter/"), 2, pubip)
 
+    def test_coverage_driver_collects_bin_hits(self):
+        """coverage 日志协议把三类仓逐 bin 命中聚成 checks.bin_hits。"""
+        drv = _driver("wsl_eda_verif", "eda.py")
+        script = drv.coverage_script(_PROFILE, "demo")
+        self.assertIn("COV_BIN", script)
+        log = "\n".join([
+            "100.0 90.0 80.0 70.0 60.0 50.0",
+            "COV_BIN COV-F-001 cg_demo.cp_mode 2",
+            "COV_BIN COV-P-001 cg_demo.cp_width 3",
+            "COV_BIN COV-F-001 cg_demo.cp_mode 4",
+            "COV_BIN COV-X-001 cg_demo.cx_mode_width 0",
+        ])
+        checks = drv.parse("coverage", log)
+        self.assertEqual(checks["bin_hits"], {
+            "cg_demo.cp_mode": 6,
+            "cg_demo.cp_width": 3,
+            "cg_demo.cx_mode_width": 0,
+        })
+        self.assertEqual(checks["bin_owners"]["cg_demo.cx_mode_width"], "COV-X-001")
+
 
 if __name__ == "__main__":
     unittest.main()

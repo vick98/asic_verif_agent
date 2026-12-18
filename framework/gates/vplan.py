@@ -7,6 +7,7 @@ import json
 import os
 import re
 
+from framework.gates import case_catalog
 from framework.gates.common import (
     cell, column, finding, read_rel, table_by_header,
 )
@@ -70,15 +71,24 @@ def _trace_table(base, rel):
 
 def scan(root, name, stop, state, base):
     sid = int(stop["id"])
-    if sid == 1:
-        return _scan_vplan(base, name)
+    if sid == 2:
+        # 行 2（VPLAN：功能、清单与约束）：功能点清单 + 约束与清单前移
+        # （方案 §6.2：算法/硬件约束、寄存器/接口清单都在 VPLAN 定义）。
+        findings = _scan_vplan(base, name)
+        findings.extend(_scan_constraint_lists(base, name, state))
+        return findings
     if sid == 3:
         return _scan_case_plan(base, name)
     return []
 
 
 def scan_trace(root, name, stop, state, base):
-    """追溯闸门（TR2）：矩阵存在、表非空、每个功能点的用例列非空、缺口有断点。"""
+    """追溯闸门（TR2，V3）：矩阵存在、表非空、缺口有断点说明。
+
+    不再要求每个功能点的用例列非空——基础完整、其余迭代（方案 §2.2）：
+    backlog 功能点允许"待规划"；用例列非空与全量闭合由 V16/signoff 核
+    （SIGN1 + final_case_findings）。
+    """
     rel = _trace_matrix_rel(stop, name)
     text, headers, rows = _trace_table(base, rel)
     findings = []
@@ -89,18 +99,88 @@ def scan_trace(root, name, stop, state, base):
     if not rows:
         findings.append(finding("TR2", rel, "追溯矩阵没有任何数据行"))
     idx_vp = column(headers, "功能点")
-    idx_case = column(headers, "用例", "测试要点")
     idx_status = column(headers, "状态")
     idx_break = column(headers, "断点")
     for row in rows:
         vp = cell(row, idx_vp)
         if not vp:
             continue
-        if not cell(row, idx_case):
-            findings.append(finding("TR2", rel, "功能点 %s 的用例/测试要点列为空：追溯断链" % vp))
         status = cell(row, idx_status)
         if "缺口" in status and not cell(row, idx_break):
             findings.append(finding("TR2", rel, "追溯状态为缺口但未写断点说明：%s" % vp))
+    return findings
+
+
+def final_case_findings(base, name, state):
+    """最终准出的用例闭合判据（V16/signoff 调用，方案 §2.2/验收 1）。
+
+    - 全量 VC1：每个功能点至少一条用例（基础 + 迭代 backlog 均算——
+      backlog 也要已登记；完全没登记才算缺口）；
+    - VC6：高风险功能点齐 happy + 边界/异常 + 压力/长随机三视角。
+    """
+    rel = _case_plan_path(name)
+    text = read_rel(base, rel)
+    findings = []
+    if not text:
+        return [finding("VC0", rel, "缺少用例规划 %s" % rel)]
+    vp_text = read_rel(base, _vplan_path(name))
+    vps, _ = _function_points(vp_text)
+    vp_ids = {point["id"] for point in vps if point.get("id")}
+    high_risk = {point["id"] for point in vps if RISK_HIGH.match(point.get("risk", ""))}
+    headers, rows = table_by_header(text, "CASE-ID", "功能点")
+    if not headers:
+        return [finding("VC2", rel, "用例规划表缺失或表头不是 CASE-ID/功能点/…")]
+    idx = {
+        "id": column(headers, "CASE-ID"),
+        "vp": column(headers, "功能点"),
+        "scene": column(headers, "场景"),
+        "kind": column(headers, "类型"),
+        "config": column(headers, "配置"),
+        "seed": column(headers, "种子"),
+    }
+    covered = set()
+    stressed = set()
+    for row in rows:
+        cid = cell(row, idx["id"])
+        if not cid:
+            continue
+        vp_parts = [item.strip() for item in re.split(r"[\s、,，;；/]+", cell(row, idx["vp"]))
+                    if item.strip()]
+        covered.update(vp_parts)
+        view_text = "、".join((cell(row, idx["scene"]), cell(row, idx["kind"]),
+                              cell(row, idx["config"]), cell(row, idx["seed"])))
+        for pid in vp_parts:
+            if pid in high_risk and STRESS_VIEW.search(view_text):
+                stressed.add(pid)
+    # 迭代 backlog 里登记的用例（case_iterations/IT-*.yaml 带 point/vp 字段）
+    # 也算"有用例"；完全不登记才是最终缺口。
+    import os
+    import yaml as _yaml
+    it_dir = os.path.join(base, "case_iterations")
+    if os.path.isdir(it_dir):
+        for fn in sorted(os.listdir(it_dir)):
+            if not fn.endswith(".yaml"):
+                continue
+            try:
+                with open(os.path.join(it_dir, fn), encoding="utf-8") as fh:
+                    data = _yaml.safe_load(fh) or {}
+            except (OSError, UnicodeDecodeError, _yaml.YAMLError):
+                continue
+            entries = data.get("cases") if isinstance(data, dict) else data
+            for item in entries or []:
+                if not isinstance(item, dict):
+                    continue
+                for key in ("point", "vp", "功能点"):
+                    for pid in re.split(r"[\s、,，;；/]+", str(item.get(key) or "")):
+                        if pid.strip():
+                            covered.add(pid.strip())
+    if vp_ids - covered:
+        missing = sorted(vp_ids - covered)
+        findings.append(finding("VC1", rel, "功能点没有用例行（最终口径）：%s"
+                                % "、".join(missing)))
+    for pid in sorted(high_risk - stressed):
+        findings.append(finding("VC6", rel,
+            "高风险功能点 %s 缺“压力/长随机”视角用例（场景列标注 压力/stress/长随机；豁免需 D 号）" % pid))
     return findings
 
 
@@ -307,8 +387,86 @@ def _scan_vplan(base, name):
 
 ENGINE_KEYS = ("scb", "sva", "golden", "c_model", "c-model", "scoreboard", "断言")
 
+# 整句"无"声明（口径同 rand 闸门：整段里的"无法"这类字样不算数）。
+NO_ALGO_CONSTRAINT = re.compile(r"(?m)^\s*无算法约束\s*[。．.，,；;：:]?\s*$")
+NO_HW_CONSTRAINT = re.compile(r"(?m)^\s*无硬件约束\s*[。．.，,；;：:]?\s*$")
+
+
+def _decisions(state):
+    out = []
+    for rows in (state.get("decisions") or {}).values():
+        for row in rows:
+            if not row.get("withdrawn"):
+                out.append(row)
+    return out
+
+
+def _scan_constraint_lists(base, name, state):
+    """行 2 的约束与清单前移判据（方案 §6.2）。
+
+    - 算法约束清单（AC-ID 表）：约束前移到 VPLAN，每行必须带公共 R-ID（供 V5
+      对账与用例引用）；确实没有时整句声明"无算法约束"；
+    - 硬件约束清单（HC-ID 表）：由 VSPEC 配置流程消费，没有时整句声明；
+    - 寄存器/接口清单与交付包 extracts 对账（有寄存器/端口表时逐名核对）；
+    - 随机约束确认（constraint_confirm 点选入库）——决策动作的前提在 VPLAN。
+    """
+    rel = _vplan_path(name)
+    text = read_rel(base, rel)
+    findings = []
+    if not text:
+        return findings
+    headers, rows = table_by_header(text, "AC-ID")
+    if not rows and not NO_ALGO_CONSTRAINT.search(text):
+        findings.append(finding("VP6", rel,
+                                "缺算法约束清单（AC-ID 表）且未整句声明“无算法约束”；"
+                                "公共约束在 VPLAN 定义（方案 §6.2）"))
+    elif rows:
+        idx_rid = column(headers, "R-ID", "约束 ID", "约束")
+        idx_id = column(headers, "AC-ID")
+        if idx_rid < 0:
+            findings.append(finding("VP6", rel,
+                                    "算法约束清单缺 R-ID 列（公共约束 ID 必须在 VPLAN 定义，供 V5/用例对账）"))
+        for row in rows:
+            if idx_rid >= 0 and not cell(row, idx_rid):
+                findings.append(finding("VP6", rel, "算法约束 %s 缺 R-ID（公共约束 ID）"
+                                        % cell(row, idx_id)))
+    headers, rows = table_by_header(text, "HC-ID")
+    if not rows and not NO_HW_CONSTRAINT.search(text):
+        findings.append(finding("VP7", rel,
+                                "缺硬件约束清单（HC-ID 表）且未整句声明“无硬件约束”；"
+                                "硬件约束由 VSPEC 配置流程消费（方案 §6.2）"))
+    manifest, pkg_dir, _hd = load_handoff(base)
+    regs, _reg_all = _json_names(pkg_dir, "extracts/registers.json")
+    if regs:
+        reg_headers, reg_rows = table_by_header(text, "寄存器")
+        got = {cell(row, 0).strip("`") for row in reg_rows if row and cell(row, 0)}
+        missing = sorted(set(regs) - got)
+        if missing:
+            findings.append(finding("VP2", rel, "寄存器清单缺交付包寄存器：%s"
+                                    % "、".join(missing[:8])))
+    ports, _port_all = _json_names(pkg_dir, "extracts/ports.json")
+    if ports:
+        port_headers, port_rows = table_by_header(text, "端口")
+        got = {cell(row, 0).strip("`") for row in port_rows if row and cell(row, 0)}
+        missing = sorted(set(ports) - got)
+        if missing:
+            findings.append(finding("VP2", rel, "接口清单缺交付包端口：%s"
+                                    % "、".join(missing[:8])))
+    if not any("约束" in str(row.get("content") or "") for row in _decisions(state)):
+        findings.append(finding("VR7", rel,
+                                "缺随机约束确认记录（constraint_confirm 点选入库；"
+                                "随机约束输入与确认的决策归属见动作策略表）"))
+    return findings
+
 
 def _scan_case_plan(base, name):
+    """V3（VSPEC：配置流程、比对节点与用例基线）的用例判据。
+
+    基线口径（方案 §2.2/§7）：只强制 **basic 层级完整**——每个功能点至少一条
+    基础用例（VC1）；进阶/增强/定向属迭代 backlog，不登记不阻断。全量 VC1
+    （每个功能点有用例）与高风险三视角（VC6）是最终准出判据，移到
+    `final_case_findings`（由 V16/signoff 调用）。
+    """
     rel = _case_plan_path(name)
     text = read_rel(base, rel)
     findings = []
@@ -318,7 +476,6 @@ def _scan_case_plan(base, name):
     vp_text = read_rel(base, _vplan_path(name))
     vps, _ = _function_points(vp_text)
     vp_ids = {point["id"] for point in vps if point.get("id")}
-    high_risk = {point["id"] for point in vps if RISK_HIGH.match(point.get("risk", ""))}
     headers, rows = table_by_header(text, "CASE-ID", "功能点")
     if not headers:
         return [finding("VC2", rel, "用例规划表缺失或表头不是 CASE-ID/功能点/…"),
@@ -326,6 +483,7 @@ def _scan_case_plan(base, name):
     idx = {
         "id": column(headers, "CASE-ID"),
         "vp": column(headers, "功能点"),
+        "tier": column(headers, "层级", "tier"),
         "scene": column(headers, "场景"),
         "kind": column(headers, "类型"),
         "config": column(headers, "配置"),
@@ -336,8 +494,8 @@ def _scan_case_plan(base, name):
         "status": column(headers, "状态"),
     }
     seen = set()
-    covered = set()
-    stressed = set()
+    basic_covered = set()
+    catalog = case_catalog.load_cases(base, name)
     for row in rows:
         cid = cell(row, idx["id"])
         if not cid:
@@ -349,12 +507,11 @@ def _scan_case_plan(base, name):
         seen.add(cid)
         vp = cell(row, idx["vp"])
         vp_parts = [item.strip() for item in re.split(r"[\s、,，;；/]+", vp) if item.strip()]
-        covered.update(vp_parts)
-        view_text = "、".join((cell(row, idx["scene"]), cell(row, idx["kind"]),
-                              cell(row, idx["config"]), cell(row, idx["seed"])))
-        for pid in vp_parts:
-            if pid in high_risk and STRESS_VIEW.search(view_text):
-                stressed.add(pid)
+        tier = cell(row, idx["tier"]).strip().lower() if idx["tier"] >= 0 else ""
+        if not tier:
+            tier = (catalog.get(cid) or {}).get("tier", case_catalog.DEFAULT_TIER)
+        if tier == case_catalog.DEFAULT_TIER:
+            basic_covered.update(vp_parts)
         kind = cell(row, idx["kind"]).lower()
         if kind and kind not in KINDS:
             findings.append(finding("VC4", rel, "用例 %s 类型非法：%s" % (cid, kind)))
@@ -369,13 +526,11 @@ def _scan_case_plan(base, name):
         if not cell(row, idx["bin"]):
             findings.append(finding("VC2", rel, "用例 %s 缺覆盖 bin" % cid))
     if vp_ids:
-        missing = sorted(vp_ids - covered)
+        missing = sorted(vp_ids - basic_covered)
         if missing:
-            findings.append(finding("VC1", rel, "功能点没有用例行：%s" % "、".join(missing)))
-    # VC6：高风险功能点要齐三视角（happy + 边界/异常 + 压力/长随机）
-    for pid in sorted(high_risk - stressed):
-        findings.append(finding("VC6", rel,
-            "高风险功能点 %s 缺“压力/长随机”视角用例（场景列标注 压力/stress/长随机；豁免需 D 号）" % pid))
+            findings.append(finding("VC1", rel,
+                                    "功能点没有基础用例（basic 层级；进阶/增强/定向属迭代 "
+                                    "backlog，不阻断 V3）：%s" % "、".join(missing)))
     # VC7：交付包寄存器表非空 → 必须有 CSR 标准族用例行（W9 闭环）
     _csr_check(base, rel, findings, headers, rows)
     # VP5：vplan + 用例计划 + 追溯矩阵引用的端口/寄存器名 vs 交付包 extracts

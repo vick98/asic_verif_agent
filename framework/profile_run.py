@@ -83,8 +83,14 @@ def _load_state(sys_name):
         return {}
 
 
-def judge(capability, checks, profile=None, sys_root="", state=None):
-    """只根据结构化 checks 判定。厂商日志格式留在剖面 driver。"""
+def judge(capability, checks, profile=None, sys_root="", state=None, scope=None):
+    """只根据结构化 checks 判定。厂商日志格式留在剖面 driver。
+
+    scope 缺省 None 保持历史口径（coverage 按最终阈值判）；显式传入 scope 时按
+    方案 §9.3 分离中间收集与最终准出：coverage 且非 final 的收集只查指标存在、
+    数字合法与"非法下调阈值无豁免"（COV），不比较最终阈值——中间迭代允许
+    覆盖率低于最终阈值，阈值准出只发生在 final 收集。
+    """
     checks = checks or {}
     if checks.get("wall_timeout") or checks.get("compile_error") or checks.get("compiler_error"):
         return "error"
@@ -120,6 +126,9 @@ def judge(capability, checks, profile=None, sys_root="", state=None):
             checks["cov_unwaived"] = ["%s=%s 低于默认 %s" % (key, value, default)
                                       for key, value, default in unwaived]
             return "fail"
+        # scope 缺省按最终口径（历史语义不变）；显式非 final 的收集只查指标存在
+        # 与合法，不比较最终阈值（中间收集与最终准出分离，方案 §9.3）。
+        final = True if scope is None else bool(scope.get("final"))
         for key in ("line", "cond", "fsm", "tgl", "func"):
             if key not in checks:
                 return "error"
@@ -131,7 +140,7 @@ def judge(capability, checks, profile=None, sys_root="", state=None):
             except (TypeError, ValueError) as exc:
                 del exc
                 return "error"
-            if numeric < float(limits[key]):
+            if final and numeric < float(limits[key]):
                 return "fail"
         return "pass"
     if capability == "synth":
@@ -212,15 +221,21 @@ def _sys_platforms(sys_name):
 
 def _tc_all_cases(sys_name, module, scenario="sys"):
     """tc_all 枚举用例数。子系统自己的 testbench 里没有平台时，退到
-    `pub_code/testbench/<module>`（pubip 场景的 TB 根目录，见 tc 闸门的三种平台根目录）。"""
+    `pub_code/testbench/<module>`（pubip 场景的 TB 根目录，见 tc 闸门的三种平台根目录）。
+
+    迭代口径（方案 §9.2）：scenario=smoke 枚举基础用例集（tc/ 根）；其余场景
+    （sys 等 active 集）把迭代增量目录 tc/it/ 一并计入。
+    """
     from framework.gates.tc import case_count
     root = project_root()
+    include_it = scenario != "smoke"
     only = _sys_platforms(sys_name) if (scenario == "sys" and not module) else None
-    total = case_count(os.path.join(root, sys_name), module or "", only=only)
+    total = case_count(os.path.join(root, sys_name), module or "", only=only,
+                       include_it=include_it)
     if total or only is not None:
         return total
     if module and os.path.isdir(os.path.join(root, "pub_code", "testbench", module)):
-        return case_count(os.path.join(root, "pub_code"), module)
+        return case_count(os.path.join(root, "pub_code"), module, include_it=include_it)
     return total
 
 
@@ -662,9 +677,10 @@ def _sim_log_stem(defines):
     return stem
 
 
-def _collect_case_names(base, module_name, only):
+def _collect_case_names(base, module_name, only, include_it=False):
     """枚举 testbench/ 下各平台的用例名：tc_list 的 CASE-ID 优先，
-    否则 *_test.sv 文件名——与 framework/gates/tc.py case_count 同一口径。"""
+    否则 *_test.sv 文件名——与 framework/gates/tc.py case_count 同一口径。
+    include_it=True 时把迭代增量目录 tc/it/ 一并枚举（active 集口径）。"""
     from framework.gates.common import read
     tb = os.path.join(base, "testbench")
     names = []
@@ -681,12 +697,16 @@ def _collect_case_names(base, module_name, only):
         tc_dir = os.path.join(path, "tc")
         listed = []
         files = []
-        if os.path.isdir(tc_dir):
-            for fn in sorted(os.listdir(tc_dir)):
+        scan_dirs = [tc_dir]
+        it_dir = os.path.join(tc_dir, "it")
+        if include_it and os.path.isdir(it_dir):
+            scan_dirs.append(it_dir)
+        for scan_dir in scan_dirs:
+            for fn in sorted(os.listdir(scan_dir)):
                 if fn.endswith("tc_list.svh"):
                     listed.extend(sorted(set(re.findall(
                         r"CASE-[A-Za-z0-9_]+-\d{3}(?:-\d+)?",
-                        read(os.path.join(tc_dir, fn))))))
+                        read(os.path.join(scan_dir, fn))))))
                 elif fn.endswith("_test.sv"):
                     files.append(fn[:-len("_test.sv")])
         names.extend(listed or files)
@@ -701,10 +721,11 @@ def _framework_case_list(sys_name, module_name, scenario):
         return _collect_case_names(os.path.join(root, "pub_code"), module_name, None)
     only = _sys_platforms(sys_name) if scenario == "sys" and not module_name else None
     names = _collect_case_names(os.path.join(root, sys_name) if sys_name else root,
-                                module_name, only)
+                                module_name, only, include_it=scenario != "smoke")
     if not names and module_name and os.path.isdir(
             os.path.join(root, "pub_code", "testbench", module_name)):
-        names = _collect_case_names(os.path.join(root, "pub_code"), module_name, None)
+        names = _collect_case_names(os.path.join(root, "pub_code"), module_name, None,
+                                    include_it=scenario != "smoke")
     return names
 
 
@@ -977,6 +998,9 @@ def run_sim(req):
         # GLS 运行记录要绑网表/SDF，签核闸门按 scope 判断证据是否齐全。
         "netlist": req.get("netlist") or "",
         "sdf": req.get("sdf") or "",
+        # 迭代口径（方案 §9.2）：本轮回归绑定的迭代号与"最终全量"标志。
+        "iteration": str(req.get("iteration") or ""),
+        "final": bool(req.get("final")),
     }
     if stage != "full":
         # 轻运行档标记：判据统计按它跳过。
@@ -1104,6 +1128,9 @@ def run_other(capability, req):
         "netlist": netlist,
         "top": req.get("top") or "",
         "corner": req.get("corner") or "typical",
+        # coverage 的最终准出标志（方案 §9.3）：只有 final 收集参与签核对账。
+        "final": bool(req.get("final")),
+        "iteration": str(req.get("iteration") or ""),
     }
     if capability == "lint":
         # 行 7 按模块查记录，先定下这次 lint 覆盖了哪些模块。
@@ -1143,7 +1170,8 @@ def run_other(capability, req):
         # 本次综合写出的网表与 SDC 文件名：run sta 按名字取，不按字母序猜。
         checks.update(drv.synth_products(sys_name, req.get("top") or ""))
     sys_root = os.path.join(local_root, sys_name) if sys_name else ""
-    status = judge(capability, checks, profile, sys_root=sys_root, state=_load_state(sys_name))
+    status = judge(capability, checks, profile, sys_root=sys_root,
+                   state=_load_state(sys_name), scope=scope)
     artifacts = sorted(set(products) | set(log_rel))
     notes = []
     if checks.get("cov_unwaived"):

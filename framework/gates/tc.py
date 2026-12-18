@@ -1,26 +1,21 @@
 # 作者：vick
 # 邮箱：ykun@yk9811.com
 
-"""UVM 用例闸门（TC1–TC5 + T0–T6 语义）：规划↔test、注册、骨架、seed。"""
+"""UVM 用例闸门（TC1–TC5 + T0–T6 语义）：规划↔test、注册、骨架、seed。
+
+verification-flow-rework（方案 §2.2）：本闸门只强制**基础用例**有对应 test——
+规划↔test 的对账范围是 case catalog 的 basic 层级；advanced/enhanced/directed
+属迭代 backlog，不阻断 V10（由 V13/V14 的迭代回归对账）。
+"""
 
 import os
 import re
 
+from framework.gates import case_catalog
 from framework.gates.common import (
     files_under, finding, read, read_rel, table_by_header,
 )
 from framework.tbgen import SKELETON_MARKS
-
-
-def _case_ids(base, name):
-    text = read_rel(base, "vplan_doc/%s_case_plan.md" % name)
-    _headers, rows = table_by_header(text, "CASE-ID", "功能点")
-    ids = set()
-    for row in rows:
-        match = re.search(r"CASE-[A-Za-z0-9_]+-\d{3}(?:-\d+)?", " ".join(row))
-        if match:
-            ids.add(match.group(0))
-    return ids
 
 
 def _platforms(base):
@@ -44,8 +39,12 @@ def referenced_platforms(filelist):
     return names or None
 
 
-def case_count(sys_root, dut="", only=None):
-    """平台用例数：优先 tc_list 的 CASE-ID 数，否则 `*_test.sv` 文件数。"""
+def case_count(sys_root, dut="", only=None, include_it=False):
+    """平台用例数：优先 tc_list 的 CASE-ID 数，否则 `*_test.sv` 文件数。
+
+    include_it=True 时把迭代增量目录 tc/it/ 的 tc_list 与 test 一并计入
+    （scenario=sys 的 active 集口径）；冒烟口径（scenario=smoke）保持基础集。
+    """
     total = 0
     tb = os.path.join(sys_root, "testbench")
     if not os.path.isdir(tb):
@@ -59,15 +58,25 @@ def case_count(sys_root, dut="", only=None):
         tc_dir = os.path.join(path, "tc")
         listed = 0
         files = 0
-        if os.path.isdir(tc_dir):
-            for fn in sorted(os.listdir(tc_dir)):
+        scan_dirs = [tc_dir]
+        it_dir = os.path.join(tc_dir, "it")
+        if include_it and os.path.isdir(it_dir):
+            scan_dirs.append(it_dir)
+        # 基础与迭代目录分别累计（不是 max）：active 集口径 = 两个目录的并集，
+        # 取 max 会把"基础 tc_list 3 条 + 迭代 tc_list 2 条"数成 3。
+        for scan_dir in scan_dirs:
+            dir_listed = 0
+            dir_files = 0
+            for fn in sorted(os.listdir(scan_dir)):
                 if fn.endswith("tc_list.svh"):
-                    body = read(os.path.join(tc_dir, fn))
-                    listed = max(listed, len(set(re.findall(
-                        r"CASE-[A-Za-z0-9_]+-\d{3}(?:-\d+)?", body))))
+                    body = read(os.path.join(scan_dir, fn))
+                    dir_listed += len(set(re.findall(
+                        r"CASE-[A-Za-z0-9_]+-\d{3}(?:-\d+)?", body)))
                 elif fn.endswith("_test.sv"):
-                    files += 1
-        total += listed or files
+                    dir_files += 1
+            listed += dir_listed
+            files += dir_files
+        total += (listed or files)
     return total
 
 
@@ -76,10 +85,14 @@ def scan(root, name, stop, state, base):
     platforms = _platforms(base)
     if not platforms:
         return [finding("T0", "testbench/", "没有 UVM 平台")]
-    planned = _case_ids(base, name)
+    # 只对基础用例对账（方案 §2.2）：backlog 用例不阻断 V10。
+    planned = case_catalog.basic_case_ids(base, name)
     for dut in platforms:
         tc_dir = "testbench/%s/tc/" % dut
-        files = files_under(base, tc_dir.rstrip("/"))
+        # 迭代增量目录 tc/it/ 不算基础实现（基础用例不能藏进迭代目录冒充
+        # 基础实现）；迭代实现的核对归 V13/V14 的迭代回归。
+        files = [fn for fn in files_under(base, tc_dir.rstrip("/"))
+                 if not fn.startswith(tc_dir + "it/")]
         test_files = [fn for fn in files if fn.endswith("_test.sv")]
         if not test_files:
             findings.append(finding("T1", tc_dir, "没有 *_test.sv 用例"))

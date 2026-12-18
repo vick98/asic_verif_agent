@@ -8,18 +8,19 @@
 
 | 能力 | 场景 | 用途 | 判据 | 主要停点 |
 |------|------|------|------|----------|
-| `sim` | `sys`（不带 `--tc` 过滤） | 子系统/模块级全量回归 | `cases_run = 用例数 × seed 数`、逐 seed 全 PASS、无 crash | V13 |
+| `sim` | `sys`（不带 `--tc` 过滤） | 当前 active 用例集全量回归（含迭代增量 `tc/it/`） | `cases_run = 用例数 × seed 数`、逐 seed 全 PASS、无 crash；带 `--iteration IT-xxx` 绑定迭代、带 `--final` 标记最终全量 | V13/V16 |
 | `selftest` | — | pre-RTL 平台自测（stub/注错/确定性） | `RESULT : PASS` 且 `Total checks > 0`；注错必 FAIL | V11 |
-| `smoke` | — | 冒烟子集与平台准入 | 子集全 PASS、无骨架/在途事项 | V12 |
+| `smoke` | — | **全部基础用例**冒烟与平台准入（冒烟集 = case catalog basic 全集，无缺跑/替代） | 基础 CASE×seed 全 PASS、无骨架/在途事项 | V12 |
 | `regression` | — | 长随机/夜间/多 seed 批量 | 同 `sim --scenario sys` 的全量判据 + 长随机参数登记 | V13 |
 | `gls` | — | 网表/门级子集 | 功能 + 时序 + X 三条并列 | V15 |
-| `coverage` | — | 覆盖率收集与合并 | 绑定最近全量回归、已合并、阈值合规 | V14 |
+| `coverage` | — | 覆盖率收集与合并（`--iteration IT-xxx` 中间 collect；`--final` 最终准出） | collect 绑定本轮回归、已合并、不查阈值；final 绑最终全量回归、阈值合规 + 逐 bin（`checks.bin_hits`） | V13/V14 |
 
 - 模块级平台用 `scope: module` + `dut:` 声明；工作目录、`.f` 清单、编译单元由剖面与平台决定，规则不写厂商命令。
 - `--dry-run` 只打印命令与解析结果，不写运行记录、不算通过。
 - **轻运行档** `--stage compile|elaborate|list`（只对 `sim` 生效，缺省 full）：只编译 / 编译+elaboration / 只列将执行的用例×seed 清单（清单落 `<sys>/work/sim_list.log`，不执行任何工具）。轻档同样记 R 号并带 `scope.stage` 标记、旁挂 junit，但**不作全量口径证据**——V13/回归判据统计显式跳过 `stage≠full` 的记录，冒烟/自测/全量闸门的"最近运行"选择器同样只认全量口径。
 - junit 派生物：每次记 R 号时旁挂 `work/junit/<R号>.xml`（生成物，请勿手改；`--no-junit` 可跳过），仅供外部 CI 看板消费，R 号证据制度不变。
 - `run` 的进程退出码只分三档：`0` 通过或 dry-run；`1` 失败或错误；`3` 当前剖面未提供该能力（`unavailable`，走裁决豁免路径，**不算通过**）。
+- **迭代口径（方案 §9.2）**：sim/coverage 记录带 `--iteration IT-xxx`（进 `scope.iteration`）与 `--final`（最终全量/最终收集标志，签核只认 final 证据）；运行记录带 `scope.case_set`（active 用例集摘要）——**新增 active 用例后，旧 full regression 不再算当前全量**，闸门按摘要比对要求重跑。
 
 ## run 契约
 
@@ -81,9 +82,9 @@ python3 script/framework.py run wait --job <作业号> [--timeout <秒>]
 
 | 停点 | 闸门 | 判据 |
 |------|------|------|
-| V12 | `sim`（冒烟子集）+ `smoke` + `handoff` | 冒烟子集全 PASS；无骨架/占位；无在途调试事项 |
-| V13 | `sim`（全量）+ `regress` | 全量用例×seed、失败有 case record、replay 复现、冻结 RTL 绑定、长随机参数登记、归档种子进清单 |
-| V14 | `coverage` | 记录绑定最近全量回归、已合并、阈值合规（`rules/cov.md`） |
+| V12 | `sim`（`--scenario smoke`，全基础）+ `smoke` + `handoff` | 全部基础 CASE×seed 全 PASS（`full_regression`、`case_set` 一致）；无骨架/占位；无在途调试事项 |
+| V13 | `sim`（iteration）+ `regress` + `coverage`（collect） | 当前 active 集全量×seed（case_set 与当前一致、scope.iteration 绑定）、失败有 case record、replay 复现、冻结 RTL 绑定、长随机参数登记、归档种子进清单；collect 覆盖真实/绑定/归因；开放迭代与 `thresholds.advanced_plateau_rounds` 瓶颈判据（`rules/cov.md`） |
+| V14 | `coverage`（final） | `--final` 收集绑定最终全量回归、三类仓逐 bin 命中或豁免（`CC6`）、阈值合规、无开放迭代（`rules/cov.md`） |
 
 ## 常见错误
 

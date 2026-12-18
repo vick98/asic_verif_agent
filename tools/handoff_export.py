@@ -27,6 +27,13 @@ import yaml
 
 LEVELS = ("plan", "rtl", "signoff")
 DOC_DIRS = ("info_input", "flow_doc", "plan_doc", "spec_doc")
+# 六类输入语义组的显式输入（方案 §6.1）：文件或目录，导出为独立 kind，
+# 使"算法/寄存器/接口"三组不必依赖 known_gaps 登记。
+EXPLICIT_INPUTS = (
+    ("--algorithm", "algorithm", "docs/algo_doc"),
+    ("--register", "register", "docs/register_doc"),
+    ("--interface", "interface", "docs/interface_doc"),
+)
 TABLE_SEP = re.compile(r"^\|[\s\-:|]+\|$")
 
 
@@ -201,6 +208,11 @@ def main(argv=None):
     parser.add_argument("--tag", default="", help="包序号/标签（缺省按日期）")
     parser.add_argument("--golden", default="", help="可选：golden 数据目录")
     parser.add_argument("--model", default="", help="可选：算法 C 模型目录")
+    for flag, _kind, _rel in EXPLICIT_INPUTS:
+        parser.add_argument(flag, default="",
+                            help="可选：%s 输入（文件或目录，相对 dev-root；"
+                                 "导出为独立 kind，向后兼容——不提供即按 known_gaps 登记)"
+                                 % flag[2:])
     parser.add_argument("--dut", default="", help="可选：只抽该模块的端口/寄存器/测试要点（模块级验证）")
     parser.add_argument("--netlist", default="", help="signoff 级：网表（相对 dev-root）")
     parser.add_argument("--sdf", default="", help="signoff 级：SDF（相对 dev-root）")
@@ -274,6 +286,23 @@ def main(argv=None):
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
                 shutil.copy2(full, dst)
                 add_item(items, pkg_dir, rel, kind, os.path.join(os.path.basename(src), sub))
+
+    def copy_explicit(src, kind, rel_prefix):
+        """显式语义输入：单文件或目录 → docs/<语义>_doc/，kind 独立。"""
+        if not src:
+            return
+        path = src if os.path.isabs(src) else os.path.join(dev_root, src)
+        if os.path.isfile(path):
+            rel = os.path.join(rel_prefix, os.path.basename(path))
+            dst = os.path.join(pkg_dir, rel)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copy2(path, dst)
+            add_item(items, pkg_dir, rel, kind, src)
+        else:
+            copy_tree(path, rel_prefix, kind)
+
+    for flag, kind, rel_prefix in EXPLICIT_INPUTS:
+        copy_explicit(getattr(args, kind), kind, rel_prefix)
 
     if args.level in ("rtl", "signoff"):
         rtl_src = os.path.join(dev_root, "rtl")

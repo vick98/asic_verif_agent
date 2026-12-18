@@ -2,7 +2,7 @@
 
 > 作者：vick · 邮箱：ykun@yk9811.com
 
-对应章节模型的 `agent_spec`（停点 V7 定稿，V2 初稿）。产物：`env_doc/{dut}_agent_spec.md`，一个 agent 一份。正文从第 2 章起，章节与顺序以 `framework/templates/chapters.yaml` 的 `agent_spec` 条目为准；平台总则是 `rules/tb.md`，交付前自检见 `rules/roles/v_env.md`。
+对应章节模型的 `agent_spec`（停点 V7）。产物：`env_doc/{dut}_agent_spec.md`，一个 agent 一份。正文从第 2 章起，章节与顺序以 `framework/templates/chapters.yaml` 的 `agent_spec` 条目为准；平台总则是 `rules/tb.md`，交付前自检见 `rules/roles/v_env.md`。
 
 ## 2 职责与边界
 

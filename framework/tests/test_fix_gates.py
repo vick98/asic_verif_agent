@@ -34,7 +34,8 @@ class FixGatesTest(RepoTest):
         root, base = self._base()
         write(os.path.join(base, "evidence", "demo_smoke_report.md"),
               "# demo 冒烟报告\n\n## 2. 冒烟子集\n\n- CASE-DEMO-001\n")
-        stop = {"id": 12}
+        # sim 闸门按语义字段取证据模式（方案 §11.1：不按停点号分支）。
+        stop = {"id": 12, "sim_mode": "basic_smoke"}
         state = {"runs": []}
         from framework.gates import sim, smoke
         for findings in (smoke.scan(root, "demo", stop, state, base),

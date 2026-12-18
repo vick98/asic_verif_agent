@@ -293,15 +293,16 @@ class Vc7Test(RepoTest):
     # —— 不误伤 ——
 
     def test_vc7_does_not_disturb_vc6_or_existing_rules(self):
-        """CSR 用例行在场时：VC6 高风险三视角口径不变，既有判据不新增违例。"""
+        """CSR 用例行在场时：VC6 高风险三视角口径不变（最终口径），既有判据不新增违例。"""
+        from framework.gates import vplan as vplan_gate
         base = self._base(GOOD_TABLE)
         write(os.path.join(base, "vplan_doc", "demo_case_plan.md"),
               case_plan([happy_row(), low_row(), csr_row()]))
-        findings = self._scan_case(base)
+        findings = vplan_gate.final_case_findings(base, "demo", {})
         vc6 = [f for f in findings if f.get("rule") == "VC6"]
         self.assertTrue(vc6 and "VP-DEMO-001" in vc6[0]["detail"],
                         "CSR 行不构成压力/长随机视角，VC6 照报")
-        self.assertFalse(blocking([f for f in findings if f.get("rule") == "VP5"]),
+        self.assertFalse(blocking([f for f in self._scan_case(base) if f.get("rule") == "VP5"]),
                          "CSR 行的措辞不得引发 VP5 误报")
 
 

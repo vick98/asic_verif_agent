@@ -60,6 +60,10 @@ def coverage_script(profile, sys_name, module="", scenario="sys"):
         "if [ -f cov_report/dashboard.txt ]; then",
         "  cat cov_report/dashboard.txt",
         "fi",
+        # TB 在 report_phase 输出 COV_BIN <COV-ID> <bin> <hits>。把这些行带进
+        # coverage 日志，parse 聚合成 checks.bin_hits 供三类仓逐 bin 准出。
+        "find . -maxdepth 3 -type f -name 'sim_*.log' "
+        "-exec grep -h '^COV_BIN[[:space:]]' {} + 2>/dev/null || true",
         "echo COV_DONE",
     ]
     return "\n".join(lines) + "\n"
@@ -98,6 +102,16 @@ def parse(capability, log_text, artifact_dir=""):
             if func is not None:
                 checks["func"] = func
         break
+    bin_hits = {}
+    bin_owners = {}
+    for matched in re.finditer(
+            r"(?m)^COV_BIN[ \t]+(\S+)[ \t]+(\S+)[ \t]+(\d+)[ \t]*$", text):
+        cov_id, bin_name, hits = matched.groups()
+        bin_hits[bin_name] = bin_hits.get(bin_name, 0) + int(hits)
+        bin_owners[bin_name] = cov_id
+    if bin_hits:
+        checks["bin_hits"] = bin_hits
+        checks["bin_owners"] = bin_owners
     return checks
 
 

@@ -10,6 +10,7 @@ from framework.flow import (
     NOT_STARTED as NOT_STARTED,
     PENDING as PENDING,
     RUNNING as RUNNING,
+    digest_scopes as flow_digest_scopes,
     action as flow_action,
     depends_on as flow_depends_on,
     load as load,
@@ -425,16 +426,31 @@ def _dut_name(root, name):
 
 
 def _product_digest(root, name, stop):
-    """停点产物指纹 = product + `inputs:` 声明的本实例路径/交付包摘要。
+    """停点产物指纹 = product + 本停点的指纹输入集合。
 
-    `{sys}` 与 `{dut}` 由 resolve_rel 统一展开；inputs 目录不存在时按空摘要计
+    未声明 `digest_scope` 的停点：输入集合 = `inputs:` 声明的本实例路径/交付包摘要
+    （历史口径不变）。声明了 `digest_scope` 的停点（scoped digest，流程模型
+    digest_scopes: 段是唯一事实源）：输入集合 = 该 scope 的 include 路径（可带
+    exclude），实现基线与增量分离——纯新增进阶/增强用例落在 case_iterations/ 与
+    testbench/{dut}/tc/it/，不进任何基线 scope，也就不退 V1–V12、不使 MV1/MV2 失效。
+    `{sys}` 与 `{dut}` 由 resolve_rel 统一展开；目录不存在时按空摘要计
     （不报错，由闸门报缺产物）。交付包只覆盖 handoff.yaml 声明的当前包，历史包不参与。
     """
     import hashlib
     digest = hashlib.sha256()
+    scope_key = str(stop.get("digest_scope") or "")
+    scope_excludes = ()
+    if scope_key:
+        # scoped digest：scope 的 exclude 同时作用于 product 路径本身——
+        # 否则 product（如 testbench/{dut}/tc/）会把迭代增量 tc/it/ 又算回来。
+        scope_excludes = _scope_excludes(scope_key)
     digest.update(_path_digest(root, name, product_path(stop, name),
                                stop_id=stop["id"],
-                               exclude=stop.get("exclude") or ()).encode())
+                               exclude=(list(stop.get("exclude") or ())
+                                        + list(scope_excludes))).encode())
+    if scope_key:
+        digest.update(_scope_digest(root, name, scope_key).encode())
+        return digest.hexdigest()[:16]
     current_handoff = current_handoff_rel(root, name)
     for raw in stop.get("inputs") or []:
         rel = resolve_rel(root, name, raw)
@@ -446,6 +462,53 @@ def _product_digest(root, name, stop):
     if os.path.isfile(handoff):
         digest.update(_path_digest(root, name, "input/%s_handoff.yaml" % name,
                                    stop_id=0).encode())
+    return digest.hexdigest()[:16]
+
+
+def _scope_excludes(scope_key):
+    """scope 定义的 exclude 路径列表（键未声明报错，口径同 _scope_digest）。"""
+    scopes = flow_digest_scopes()
+    if scope_key not in scopes:
+        raise EngineError(
+            "flow_model.yaml 的 digest_scopes: 里没有 %r（停点 digest_scope 必须指向已声明的键）"
+            % scope_key)
+    scope = scopes[scope_key]
+    if isinstance(scope, dict):
+        return list(scope.get("exclude") or ())
+    return []
+
+
+def _scope_digest(root, name, scope_key):
+    """scoped digest：digest_scopes[scope_key] 的 include 集合逐路径求和。
+
+    include 是路径列表（或 {include, exclude} 形态）；exclude 传给 _path_digest
+    做子树剔除（迭代增量 tc/it/）。路径不存在按空摘要计（闸门负责报缺产物）。
+    键未在模型里声明时报错——scoped digest 不允许静默退回全量指纹。
+    """
+    import hashlib
+    scopes = flow_digest_scopes()
+    if scope_key not in scopes:
+        raise EngineError(
+            "flow_model.yaml 的 digest_scopes: 里没有 %r（停点 digest_scope 必须指向已声明的键）"
+            % scope_key)
+    scope = scopes[scope_key]
+    includes = scope
+    excludes = ()
+    if isinstance(scope, dict):
+        includes = scope.get("include") or ()
+        excludes = scope.get("exclude") or ()
+    digest = hashlib.sha256()
+    current_handoff = current_handoff_rel(root, name)
+    for raw in includes or []:
+        rel = resolve_rel(root, name, str(raw))
+        if rel.rstrip("/") == "input/handoff":
+            # 与历史口径一致：交付包只覆盖 handoff.yaml 声明的当前包，
+            # 历史包目录不参与指纹（历史包是审计存档）。
+            rel = current_handoff
+        if not rel:
+            continue
+        digest.update(_path_digest(root, name, rel, stop_id=0,
+                                   exclude=excludes or (), exclude_later=False).encode())
     return digest.hexdigest()[:16]
 
 

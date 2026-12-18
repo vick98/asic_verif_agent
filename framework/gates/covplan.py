@@ -28,16 +28,51 @@ def _cov_map(base):
 
 
 def _bins(data):
-    """从 cov_map 的结构里取出所有 bin 名与所属功能点。"""
+    """cov_map 三类仓（feature/parameter/cross，方案 §11.3）的全部条目。
+
+    每条带回所属类别（kind）；groups 区（covergroup 仓）条目也参与 bin 对账，
+    但不要求 cov_id（它们是模型组织单位，不是覆盖项仓）。
+    """
     items = []
     if isinstance(data, dict):
-        for key in ("features", "bins", "coverage"):
+        for key, kind in (("features", "feature"), ("parameters", "parameter"),
+                          ("crosses", "cross"), ("bins", "feature"),
+                          ("coverage", "feature"), ("groups", "")):
             value = data.get(key)
             if isinstance(value, list):
                 for item in value:
                     if isinstance(item, dict):
-                        items.append(item)
+                        entry = dict(item)
+                        entry.setdefault("_kind", kind or str(item.get("kind") or ""))
+                        items.append(entry)
     return items
+
+
+def _catalog_bins(base, name):
+    """用例目录/用例规划里引用的覆盖 bin（cov_map↔case catalog 对账用）。"""
+    import os
+    import yaml
+    used = set()
+    catalog = os.path.join(base, "vplan_doc", "%s_case_catalog_base.yaml" % name)
+    if os.path.isfile(catalog):
+        try:
+            with open(catalog, encoding="utf-8") as fh:
+                data = yaml.safe_load(fh) or {}
+        except (OSError, UnicodeDecodeError, yaml.YAMLError):
+            data = {}
+        entries = data.get("cases") if isinstance(data, dict) else data
+        for item in entries or []:
+            if isinstance(item, dict) and item.get("bin"):
+                used.add(str(item["bin"]))
+    plan = read_rel(base, "vplan_doc/%s_case_plan.md" % name)
+    for line in plan.splitlines():
+        s = line.strip()
+        if s.startswith("|") and "cg_" in s:
+            for token in s.split("|"):
+                token = token.strip()
+                if token.startswith("cg_"):
+                    used.add(token)
+    return used
 
 
 def scan(root, name, stop, state, base):
@@ -52,7 +87,14 @@ def scan(root, name, stop, state, base):
         return findings
     items = _bins(data)
     mapped = set()
+    registered_bins = set()
     for item in items:
+        # 三类仓条目必须有稳定 COV-ID（cov_id）——最终准出按登记 bin 逐项判，
+        # 没有稳定 ID 就无法逐 bin 归因/豁免（方案 §11.3）。
+        if item.get("_kind") and not str(item.get("cov_id") or "").strip():
+            findings.append(finding("CP5", "cov_doc/cov_map.yaml",
+                                    "%s 仓条目缺稳定 COV-ID（cov_id）：%s"
+                                    % (item.get("_kind"), str(item.get("feature") or item.get("name") or "?"))))
         for key in ("feature", "vp", "功能点", "功能点ID"):
             vp = str(item.get(key) or "")
             if vp:
@@ -63,8 +105,15 @@ def scan(root, name, stop, state, base):
                 value = [value]
             if value:
                 for bin_name in value:
+                    registered_bins.add(str(bin_name))
                     if str(bin_name) not in text:
                         findings.append(finding("CP4", rel, "bin %s 未出现在覆盖率计划" % bin_name))
+    # cov_map ↔ case catalog：用例引用的覆盖 bin 必须在 cov_map 登记。
+    orphan = sorted(_catalog_bins(base, name) - registered_bins)
+    if orphan:
+        findings.append(finding("CP5", "cov_doc/cov_map.yaml",
+                                "用例目录引用的覆盖 bin 未在 cov_map 登记：%s"
+                                % "、".join(orphan[:8])))
     for pid in sorted(_vplan_ids(base, name)):
         if pid not in mapped and pid not in text:
             findings.append(finding("CP1", rel, "功能点 %s 没有覆盖 bin" % pid))

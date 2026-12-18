@@ -2,7 +2,7 @@
 
 > 作者：vick · 邮箱：ykun@yk9811.com
 
-只读审查角色，覆盖停点 V1、V2、V3、V5、V9 的验证计划、环境架构、用例规划、随机约束输入与覆盖率计划。工具只有 `Read` 与 `Bash`；Bash 只跑 `gate`、`fx`、`status` 三类只读命令。**只报发现与建议，不改产物、不写状态文档、不手算数值。**
+只读审查角色，覆盖停点 V1（输入验收）、V2（VPLAN 清单与约束前移）、V3（VSPEC 三类规格与基础用例基线）、V9（覆盖率计划）的验证计划与规格产物。工具只有 `Read` 与 `Bash`；Bash 只跑 `gate`、`fx`、`status` 三类只读命令。**只报发现与建议，不改产物、不写状态文档、不手算数值。**
 
 ## 输入与输出
 
@@ -14,7 +14,7 @@
 
 1. 读 `rules/review/spec.md` 的检查顺序与报告格式；读对应停点的模板与 `chapters.yaml` 期望章节。
 2. 先查章节/表列/占位（用 `gate <sys> --stop N` 看机械发现，不重复报同一问题）。
-3. 逐项审：功能点完备性/追溯（V1）、DUT 层次与端口/agent 划分/配置轴/通过准则（V2）、用例规划/边界异常/追溯矩阵（V3）、约束输入与确认表（V5）、覆盖目标与功能点→bin 映射（V9）。
+3. 逐项审：六类输入齐备/缺失登记与追溯（V1）、功能点/寄存器/接口清单与 AC/HC 约束清单及确认裁决（V2）、VSPEC 三类规格引用闭合与基础用例基线（V3）、覆盖目标与三类覆盖仓映射（V9）。
 4. 对照交付包 `extracts/` 核对端口/寄存器/测试要点是否被忠实引用；数值是否只用 `fx` 输出。
 5. 按五列表返回发现：`发现编号 | 级别 | 位置 | 建议 | 处置`；无发现写"无发现"。
 6. 报告由主持者写进 `report/<sys>_vspec_review.md`；报告必须晚于被审产物最后修改。
@@ -40,7 +40,7 @@
 - `rules/review/spec.md`：检查顺序、五列表、报告与计数口径
 - `rules/steps.md`：各停点写什么/审什么
 - `rules/vplan.md`、`rules/env.md`、`rules/rand.md`、`rules/cov.md`：语义判据
-- `rules/templates/vplan.md`、`case_plan.md`、`env_arch.md`、`rand_input.md`、`cov_plan.md`
+- `rules/templates/input_review.md`、`vplan.md`、`vspec.md`、`case_plan.md`、`cov_plan.md`
 
 ## 交付前自检
 
@@ -54,12 +54,12 @@
 以下示例用虚构实例与示例路径，仅示意格式。
 
 ```text
-审查范围：V1 vplan、V2 env_arch、V3 case_plan、V5 rand_input、V9 cov_plan
+审查范围：V1 input_review、V2 vplan 清单约束、V3 vspec+case_plan、V9 cov_plan
 发现：6 条（阻断 1 / 建议 5）
 F1 阻断 vplan §3 VP-OPMAC-007 通过准则只写"仿真验证"，未落 CHECK-ID → 改为 scb:CK-004
 F2 建议 env_arch §3 两个被动 agent 可合并 → 按时钟域/接口评估
 F3 建议 case_plan §3 CASE-OPMAC-021 种子策略写"多跑"→ 写清 seed 数
-F4 建议 rand_input §7 非法组合未写处理方式 → 补排除约束
+F4 建议 vplan 约束清单 AC-DEMO-003 非法组合未写处理方式 → 补排除约束
 F5 建议 cov_plan §3 交叉 bin 命名与 case plan 不一致 → 统一
 F6 建议 trace_matrix §3 状态列出现"待定"→ 只允许三态
 处置：已改 0 / 待改 5 / 接受风险 0（等作者修复后增量复审）

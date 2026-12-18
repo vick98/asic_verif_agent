@@ -31,7 +31,7 @@ STATE_BACKUP_KEEP = 3
 # 跨进程事务锁；事件日志；schema 版本与迁移步骤表。
 LOCK_FILE = ".state.lock"
 EVENTS_FILE = "events.jsonl"
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 # 事件在事务内先暂存到这个私有键下，提交前剥离，不进 state.json。
 EVENT_STAGING_KEY = "_pending_events"
 # load 时迁移确实改了内容就打上这个私有标记，提交前据此多留一份备份。
@@ -116,8 +116,13 @@ def blank(name):
         "golden": [],
         # 可配置阈值段（如 marks_cap）；缺省即按框架口径（不限）。
         "thresholds": {},
+        # 迭代段（verification-flow-rework）：每轮受控增量一个条目，形状见
+        # engine/iterations.py 的 iteration_open（IT-ID、层级、触发来源、用例集、
+        # 回归/覆盖率 R 号、覆盖洞归因与状态）。基线停点不进这里。
+        "iterations": [],
         # 没有"修改队列"与 T 序号：收成两步（problem add → decision commit --from/--pick）。
         "seq": {"I": 0, "M": 0, "G": 0, "event": 0,
+                "IT": 0,
                 "D": {stage: 0 for stage in stages_keys}},
     }
 
@@ -209,6 +214,70 @@ def _migrate_v3_to_v4(state):
                      evidence="v3→v4 迁移：问题类型“提示”退场，置关闭（数据保留）")
 
 
+def _migrate_v4_to_v5(state):
+    """v4 → v5：流程模型改造（docs/verification_flow_rework_plan.md，模型 version 3）。
+
+    停点 1–16 在新模型里语义重排，同一个编号不再代表同一件事，按方案 §13 存量
+    完成态不得按同编号继承：
+    - 停点行全部重置为"未开始"（行结构保留）；旧状态与完成痕迹原样记进
+      flow_migration 审计段，不删任何数据；
+    - 里程碑确认记录清空并记入审计段（旧指纹是旧语义产物与旧 scope 的）；
+    - runs / events / decisions / reviews / waivers / golden / items / problems /
+      summary 等历史证据与运行记录原样保留（迁移只动完成态，不动证据）；
+    - decisions 分桶按新 stages 表对齐（缺桶补 0 号桶，旧桶有数据时并入，不丢条目）；
+    - 新增 iterations 段与 seq.IT 计数器。
+    滚动备份由 MIGRATION_MARKER_KEY 兜底（迁移确改内容时写盘前多留一份）。
+    """
+    reset_fields = ("state", "done_at", "remark", "confirm_quote", "confirmed_at",
+                    "pending_digest", "fingerprint", "allow_violation",
+                    "cascaded_at", "cascaded_from", "cascaded_fingerprint")
+    previous = {}
+    for row in state.get("stops") or []:
+        key = str(row.get("id") or "?")
+        previous[key] = {field: row.get(field) for field in reset_fields if field in row}
+        row["state"] = NOT_STARTED
+        for field in reset_fields:
+            if field == "state":
+                continue
+            row[field] = False if field == "allow_violation" else ""
+    previous_milestones = state.get("milestones") or {}
+    state["milestones"] = {}
+    # position 仍可能指向旧语义停点的完成态：迁移后一切重新判定，重置为未开始口径。
+    state["position"]["where"] = "未开始"
+    state["position"]["next"] = "按 tick/status 清单推进停点 1"
+    state["position"]["fingerprint"] = ""
+    state.setdefault("iterations", [])
+    seq = state.setdefault("seq", {})
+    seq.setdefault("IT", 0)
+    # decisions 分桶对齐新 stages（证据保留；旧桶数据并入，不丢条目）。
+    old_buckets = state.get("decisions") or {}
+    merged = {}
+    for stage in stages():
+        merged[str(stage)] = list(old_buckets.get(str(stage)) or [])
+    declared = set(merged)
+    for key, rows in old_buckets.items():
+        if key not in declared and rows:
+            merged.setdefault("0", []).extend(rows)
+    state["decisions"] = merged
+    state["flow_migration"] = {
+        # from_schema/to_schema 是 state schema 版本；to_model_version 是迁移后
+        # flow_model.yaml 的 version。旧模型版本无法从存量文件可靠获得，不伪造
+        # from 值——来源版本以 from_schema 与事件日志为准。
+        "from_schema": 4,
+        "to_schema": SCHEMA_VERSION,
+        "to_model_version": int(load().get("version") or 0),
+        "time": now(),
+        "reason": "流程模型改造（verification-flow-rework）：停点语义重排，"
+                  "旧完成态不按同编号继承，受影响停点全部重新判定（方案 §13）",
+        "stops": previous,
+        "milestones": previous_milestones,
+    }
+    record_event(state, "流程迁移", obj="schema v4→v5",
+                 evidence="停点 %d 条完成态重置、里程碑确认 %d 条清空；运行记录与裁决等"
+                          "历史证据保留；明细见 state.flow_migration"
+                          % (len(previous), len(previous_milestones)))
+
+
 def _retire_handoff(state):
     """旧 `handoff` 字段退场：文本搬进 `resume`（v4 起只有一个恢复入口）。
 
@@ -221,7 +290,8 @@ def _retire_handoff(state):
 
 
 # 迁移步骤表：后续版本往里加一步并抬 SCHEMA_VERSION。
-_MIGRATIONS = {1: _migrate_v1_to_v2, 2: _migrate_v2_to_v3, 3: _migrate_v3_to_v4}
+_MIGRATIONS = {1: _migrate_v1_to_v2, 2: _migrate_v2_to_v3, 3: _migrate_v3_to_v4,
+               4: _migrate_v4_to_v5}
 
 
 def _retire_queue(state):
@@ -697,6 +767,26 @@ def verify_state(root, name):
         return False, ("停点行与 flow_model.yaml 不一致（%s）；"
                        "跑一次写命令（tick/decision/problem 等）会按模型自动补齐缺失行"
                        % "；".join(parts))
+    # 迭代段结构校验（方案 §9.1）：IT 号唯一、层级/状态合法、R 号引用形状合法。
+    # R 号是否存在/是否 pass/是否绑定本迭代由 iteration close 验真，这里查结构。
+    from framework.engine.iterations import TIERS as _IT_TIERS
+    seen_it = set()
+    for item in state.get("iterations") or []:
+        it_id = str(item.get("id") or "")
+        if not re.fullmatch(r"IT-\d{3}", it_id):
+            return False, "迭代号非法（应为 IT-NNN）：%r" % it_id
+        if it_id in seen_it:
+            return False, "迭代号重复：%s" % it_id
+        seen_it.add(it_id)
+        if item.get("tier") not in _IT_TIERS:
+            return False, "迭代 %s 层级非法（须为 %s 之一）：%r" % (
+                it_id, "/".join(_IT_TIERS), item.get("tier"))
+        if item.get("status") not in ("open", "closed"):
+            return False, "迭代 %s 状态非法（open/closed）：%r" % (it_id, item.get("status"))
+        for key in ("regression", "coverage"):
+            value = str(item.get(key) or "")
+            if value and not re.fullmatch(r"R\d{3,}", value):
+                return False, "迭代 %s 的 %s 不是 R 号形状：%r" % (it_id, key, value)
     try:
         _decision_md(name, state)
     except Exception as exc:  # 渲染是唯一能证明结构可用的只读检查

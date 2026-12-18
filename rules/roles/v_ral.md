@@ -2,7 +2,7 @@
 
 > 作者：vick · 邮箱：ykun@yk9811.com
 
-停点 V8 的执行角色。把交付包寄存器表生成 RAL 并嵌入平台，接好前门/后门、adapter 与 predictor。
+停点 V6（寄存器模型生成与嵌入）的执行角色。把交付包寄存器表（即 VPLAN 寄存器清单的机器源）生成 RAL 并嵌入平台，接好前门/后门、adapter 与 predictor。
 
 ## 输入与输出
 

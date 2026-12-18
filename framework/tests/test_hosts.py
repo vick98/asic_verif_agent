@@ -19,7 +19,7 @@ class HostsTest(RepoTest):
                               capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         agents = open(os.path.join(root, "AGENTS.md"), encoding="utf-8").read()
-        self.assertIn("| 16 | 验证签核 |", agents)
+        self.assertIn("| 16 | 最终准出与验证签核 |", agents)
         steps = open(os.path.join(root, "rules", "steps.md"), encoding="utf-8").read()
         self.assertIn("生成物，请勿手改", steps)
         for role in ("v_plan", "v_env", "v_rand", "v_refm", "v_ral", "v_cov",

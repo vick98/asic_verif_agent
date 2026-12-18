@@ -2,7 +2,7 @@
 
 > 作者：vick · 邮箱：ykun@yk9811.com
 
-停点 V7 的规则：把 driver/monitor/refm/scoreboard/断言接通，解决"期望从哪来、和谁比、什么时候比"。产物：`env_doc/{dut}_refm_spec.md`、`{dut}_scb_spec.md`、`{sys}_assert_spec.md`、`{sys}_refm_contract.md`、`testbench/{dut}/comp/`、`model/`（C 模型 + `model_manifest.json`）。模板见 `rules/templates/refm_spec.md`、`scb_spec.md`、`assert_spec.md`、`refm_contract.md`。
+停点 V7（配置驱动与 UVM 组件实现）与 V8（既有参考模型接入与比对/断言实现）的规则：把 driver/monitor/refm/scoreboard/断言接通，解决"期望从哪来、和谁比、什么时候比"。**本框架只接入既有 C/SV 参考模型，不承担模型算法编写与校准**（方案 §8.3）。产物：`env_doc/{sys}_agent_spec.md`（V7）、`env_doc/{dut}_refm_spec.md`、`{dut}_scb_spec.md`、`{sys}_assert_spec.md`、`{sys}_refm_contract.md`、`testbench/{dut}/comp/`、`model/`（C 模型 + `model_manifest.json`）。模板见 `rules/templates/refm_spec.md`、`scb_spec.md`、`assert_spec.md`、`refm_contract.md`。
 
 ## 参考模型独立性
 
@@ -18,7 +18,7 @@
 |-----------|------|-----------|
 | `sv` | 纯 SystemVerilog 参考模型 | 默认首选；算法简单、位宽/定点为主 |
 | `sv_partial` | 协议/时序在 SV，部分纯计算接 C 模型 | 契约写明哪段由谁算、边界怎么对齐 |
-| `c_model` | 期望由 DPI-C C 模型给出 | `model_manifest.json` 摘要/版本/校准齐 |
+| `c_model` | 期望由 DPI-C C 模型给出 | `model_manifest.json` 的 digest/version/api 齐（校准材料只作外部交付信息登记，本框架不生产也不要求） |
 | `none` | 无 refm，靠断言 + golden/C 模型兜底 | **必须带已入库裁决号**，且 oracle 矩阵每行仍有兜底（sva/golden），不得无兜底签核 |
 
 **oracle 矩阵**：行 = 功能点（`VP-<MOD>-NNN`），列 = `主 oracle | 辅 oracle | 期望来源 | 比对节点 CHECK-ID | 容差`。每个功能点至少一种主 oracle（`scb`/`sva`/`golden`/`c_model`）；`none` 时每行必须有兜底。矩阵与 `scb_spec` 的检查器表、`cov_map.yaml` 的功能点映射能互相对上（`VG1`/`VG2`）。
@@ -28,15 +28,15 @@
 - refm 的输入/输出接口：字段含义、位宽/定点格式（与 `fx` 一致）、有效拍、背压行为、复位值、initial 值；与 DUT 端口的时序关系（端口到端口几拍、是否允许停顿）。
 - C 模型与 SV 的边界：谁负责时序、谁负责纯计算；调用时机在 compute 纯函数内，不做时序等待、不重入依赖。
 - 状态与复位：refm 有状态时写状态复位条件与复位值；无状态要明确写"无状态"。
-- 版本与登记：型号/Python/C 源码摘要、生成脚本、校准数据、owner；变更即摘要变，需重跑 V11/V13。
+- 版本与登记：型号/Python/C 源码摘要、生成脚本、owner；`model_manifest.json` 的 digest/version/api 三要素齐（`VG3`）；变更即摘要变，需重跑 V11/V13。
 
 ## C 模型（DPI-C）契约
 
 - 目录 `model/<algo>/`：C 源码 + 头文件 + 构建脚本 + `model_manifest.json`；SV 侧 DPI 声明 `*_dpi_import.svh`。
 - 契约写清：DPI 函数签名、参数方向（input/output/inout）、数据类型映射（`bit [W-1:0]` ↔ `uint32_t` 等）、数组/内存所有权、返回码/错误处理、重入与状态、时间单位。
 - 构建与加载：构建命令、产物路径、`-sv_lib`/DPI 库由剖面注入；TB 不写厂商参数。
-- manifest 字段：`source/binary/digest/toolchain/data_format/latency/calibration/owner`；摘要进运行记录 `scope` 与签核五元组。
-- **校准**：C 模型必须对 golden 向量校准（校准记录由 refm 闸门读 `model_manifest.json` 核对），校准不过不得进 V11/V12；校准记录、差异与容差写 `refm_contract` 的"校准"章。
+- manifest 字段：`source/binary/digest/version/api（或 entry）/toolchain/data_format/owner`；**digest、version、api 缺一即 `VG3` 阻断**（方案验收 10：缺 API、版本、摘要或接入运行证据必须阻断）。摘要进运行记录 `scope` 与签核五元组。
+- **校准**：本框架不编写模型算法、不校准模型。既有校准材料可作为外部交付信息在 `refm_contract` 登记（写明来源与位置），不作为本框架必须生产的产物，闸门不查校准记录。
 
 ## scoreboard 规则
 
@@ -59,18 +59,18 @@
 
 - 容差只来自 `fx tol '<W,I,t>'` 的 `GOLDEN_TOL`（需要参考刻度用 `--ref`）；控制信号精确比较，数据按 `±GOLDEN_TOL` 比较并先截取定点位宽（`rules/tb.md`）。手写整数、写死软容差都阻断（`VG6`）。
 - golden 数据放 `testbench/{dut}/data/`，用 `golden register --data … --gen … --inputs …` 登记；被用到但未登记的数据阻断；生成脚本或输入在登记后改过 → 需重新生成，旧数据不得继续当有效期望。
-- golden 是**交叉校验/兜底**，不替代 refm：有 refm 时用它校准/抽查，无 refm 时按 oracle 矩阵兜底。
+- golden 是**交叉校验/兜底**，不替代 refm：有 refm 时用它抽查交叉核对，无 refm 时按 oracle 矩阵兜底。
 
 ## 闸门
 
-V7：`refm`（VG1–VG7）+ `golden`。
+V8：`refm`（VG1–VG8）+ `golden`。
 
 | 规则 | 内容 |
 |------|------|
 | VG0 | 规格文档缺失（refm/scb/assert/contract） |
 | VG1 | 功能点无 checker/oracle 归属；无组件实现 |
 | VG2 | `refm_mode` 未登记/非法；`none` 无 D 号 |
-| VG3 | C 模型无摘要/版本/校准记录，或校准未通过 |
+| VG3 | C 模型 `model_manifest.json` 缺 digest/version/api 之一（不查校准记录） |
 | VG4 | scoreboard 缺"输出/断言/超时"三条件之一 |
 | VG5 | 断言缺 `disable iff` 或 companion cover |
 | VG6 | 容差未用 `fx tol` 输出（提示级起步） |
@@ -80,7 +80,7 @@ V7：`refm`（VG1–VG7）+ `golden`。
 
 - refm 读 DUT 内部信号或照抄 RTL，导致"自己和自己比"
 - `refm_mode=none` 没裁决号，或 oracle 矩阵有空行
-- C 模型没校准就进回归；manifest 摘要与运行记录不一致
+- C 模型 manifest 缺 digest/version/api 就进回归；manifest 摘要与运行记录不一致
 - scoreboard 只比数据不比控制，或缺失事务不判 FAIL
 - 断言没有复位门控/cover，出问题只打印不计数
 - 容差手写整数或随用例改软
@@ -90,7 +90,7 @@ V7：`refm`（VG1–VG7）+ `golden`。
 
 1. `refm_mode` 已登记；oracle 矩阵每功能点有主 oracle，`none` 有 D 号与兜底
 2. refm 独立（不复刻/透传），接口/拍数/valid/复位/定点写清
-3. C 模型有契约、manifest、摘要与校准记录，校准通过
+3. C 模型有契约、manifest（digest/version/api 三要素齐）与接入 sanity 证据（不要求校准记录）
 4. scb 三条件齐、统一计数、首错含 CHECK-ID/期望/实际/seed
 5. 断言有 `disable iff` 与 cover，失败进计数；bind 落点正确
 6. 容差来自 `fx tol`，控制信号精确比较；golden 已登记且新鲜

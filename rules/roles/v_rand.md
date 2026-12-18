@@ -2,20 +2,20 @@
 
 > 作者：vick · 邮箱：ykun@yk9811.com
 
-停点 V5（输入与确认）与 V6（实现）的执行角色。把随机化意图写成可确认的输入表，再落成约束代码与可对账说明文档。
+停点 V5（公共随机约束实现）的执行角色。按 V2（VPLAN）已定义并确认的约束清单（AC/HC + 公共 R-ID）实现公共约束，落成约束代码与可对账说明文档；约束定义与确认不在本停点（前移到 VPLAN）。
 
 ## 输入与输出
 
 - 输入：`vplan_doc/{sys}_case_plan.md`（配置/约束列）、`env_doc/{sys}_env_arch.md`（配置轴）、`input/handoff/<pkg>/`（规格/寄存器/参数）、已入库裁决。
-- 输出：`vplan_doc/{sys}_rand_input.md`（V5）、`vplan_doc/{sys}_rand_spec.md` + `testbench/{dut}/rand/`（V6）。
+- 输入：`vplan_doc/{sys}_vplan.md` 的 AC/HC 约束清单（唯一事实源）；- 输出：`vplan_doc/{sys}_rand_spec.md` + `testbench/{dut}/rand/`（V5）。
 - 不做：不写死种子，不把约束写成定向值，不跳过确认表，不改其他角色文件。
 
 ## 工作步骤
 
-1. **V5**：读用例规划的配置/约束列与规格，列随机化对象、配置参数（类型/范围/默认/分布/非法值/来源）、约束清单（R-ID/对象/语义/理由/来源）、非法组合、分布与权重、种子策略。
+1. **V5 实现**：按 VPLAN 的 AC/HC 清单在 `testbench/{dut}/rand/` 实现公共合法域（范围/枚举/交叉/非法组合排除/默认分布），rand_spec 对账表逐行指回 VPLAN 约束清单行；代码里的每个 R-ID 都必须在 VPLAN 登记（双向，`VR2`）。
 2. 写确认表：每个待确认值给候选，提交 `constraint_confirm` 决策（开发者点选入库得 D 号；未定的用 `problem defer`）。**确认表每行必须有 D 号或 defer，文档改过要重新确认。**
 3. 跑 `gate <sys> --stop 5`（VR0/VR6/VR7），交 `vspec_review`。
-4. **V6**：在 `testbench/{dut}/rand/` 写约束类/包；每个 `constraint` 前 `// RAND-ID: R00x`；约束名 `c_<field>_<intent>`；`randomize()` 返回值必须检查；seed 只经运行参数。
+4. **代码纪律**：每个 `constraint` 前 `// RAND-ID: R00x`；约束名 `c_<field>_<intent>`；`randomize()` 返回值必须检查；seed 只经运行参数；用例层只允许追加/收窄（固定/半随机集合 ⊆ 公共合法域），不得绕过。
 5. 写 `rand_spec` 七章，重点是对账表（`R-ID | 代码符号 | 输入表行 | 来源 | 覆盖 bin | 状态`）与随机化调用点清单。
 6. 跑 `gate <sys> --stop 6`（VR1–VR5），交 `tb_review`；`tick` 推进。
 
@@ -40,7 +40,7 @@
 
 - `rules/roles/v_rand.md`：本文
 - `rules/rand.md`：两段式、约束分层、对账表、VR 闸门
-- `rules/templates/rand_input.md`、`rules/templates/rand_spec.md`
+- `rules/templates/rand_spec.md`（rand_input 已退场，约束清单归 VPLAN，见 `rules/vplan.md`）
 - `rules/decision.md`：确认/推迟与 D 号
 - `rules/tb.md` 的"随机约束"相关约定（item/sequence/test 分层）
 
@@ -58,10 +58,10 @@
 
 ```text
 R-ID：R001–R014（14 条，全部有代码锚点与对账行）
-确认表：12 行有 D 号（D2-001…D2-006 等），2 行 defer（I007 到 V10 前）
+确认表：12 行有 D 号（D1-001…D1-006 等，VPLAN 约束确认 constraint_confirm 入库），2 行 defer（I007 到 V5 前）
 非法组合：4 条（mode=2'b11 × len>32 等），全部 illegal_bins 覆盖
 分布/权重：len 边界加权 3/6；mode 均匀
 随机化调用点：7 处（seq 4/test 3），全部登记且检查返回值
-待点选项：R009 的 len 上界 64 vs 128，已登记 I009（建议推迟到 V13 前）
+待点选项：R009 的 len 上界 64 vs 128，已登记 I009（建议推迟到 V10 前）
 自检：gate 5/6 通过
 ```

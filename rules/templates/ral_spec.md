@@ -2,7 +2,7 @@
 
 > 作者：vick · 邮箱：ykun@yk9811.com
 
-对应章节模型的 `ral_spec`（停点 V8）。产物：`env_doc/{sys}_ral_spec.md`，生成物在 `regmodel/`。正文从第 2 章起，章节与顺序以 `framework/templates/chapters.yaml` 的 `ral_spec` 条目为准；规则见 `rules/ral.md`，交付前自检见 `rules/roles/v_ral.md`。
+对应章节模型的 `ral_spec`（停点 V6）。产物：`env_doc/{sys}_ral_spec.md`，生成物在 `regmodel/`。正文从第 2 章起，章节与顺序以 `framework/templates/chapters.yaml` 的 `ral_spec` 条目为准；规则见 `rules/ral.md`，交付前自检见 `rules/roles/v_ral.md`。
 
 ## 2 地址映射与寄存器清单
 
@@ -65,4 +65,4 @@
 
 - 生成器路径/版本、输入寄存器表路径与摘要、生成时间、重生成命令。
 - `regmodel/{sys}_ral_pkg.sv` 头部标「生成物，请勿手改」；人工补充部分（若有）写在哪、为什么不能生成（`RAL4`）。
-- 改寄存器表 → 重生成 → 指纹变化 → V8 退回并级联。
+- 改寄存器表 → 重生成 → 指纹变化 → V6 退回并级联。

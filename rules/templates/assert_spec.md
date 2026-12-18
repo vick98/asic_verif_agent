@@ -2,7 +2,7 @@
 
 > 作者：vick · 邮箱：ykun@yk9811.com
 
-对应章节模型的 `assert_spec`（停点 V7）。产物：`env_doc/{sys}_assert_spec.md`。正文从第 2 章起，章节与顺序以 `framework/templates/chapters.yaml` 的 `assert_spec` 条目为准；规则见 `rules/refm.md` 与 `rules/tb.md`，交付前自检见 `rules/roles/v_refm.md`。**必须写到 `disable iff` 复位门控与 companion `cover`（`VG5`）。**
+对应章节模型的 `assert_spec`（停点 V8）。产物：`env_doc/{sys}_assert_spec.md`。正文从第 2 章起，章节与顺序以 `framework/templates/chapters.yaml` 的 `assert_spec` 条目为准；规则见 `rules/refm.md` 与 `rules/tb.md`，交付前自检见 `rules/roles/v_refm.md`。**必须写到 `disable iff` 复位门控与 companion `cover`（`VG5`）。**
 
 ## 2 断言清单
 
